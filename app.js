@@ -213,12 +213,12 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if (force) setBusy(true);
     try {
       const stamp=force?Date.now():Math.floor(Date.now()/60000);
-      const url='https://raw.githubusercontent.com/HoRySs4254/gd-tracker/stats/public.json?v='+stamp;
-      const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(20000)});
+      const url='https://raw.githubusercontent.com/HoRySs4254/gd-tracker/refs/heads/stats/public.json?v='+stamp;
+      const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw Error('GitHub '+response.status);
       const data=await response.json();
       if(data.format!==2||!Array.isArray(data.levels))throw Error('Формат данных');
-      if(force||!state.snapshot||state.snapshot.sentAt!==data.sentAt){
+      if(!state.snapshot||data.sentAt>state.snapshot.sentAt||(force&&data.sentAt===state.snapshot.sentAt)){
         applySnapshot(data,{hasData:true,levels:data.levels.length,receivedAt:data.sentAt});
         changed=true;
       }
@@ -336,11 +336,11 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const t=level.totals, best=t.bestResult;
     const c=t.coverage||{steps:[],complete:false};
     const streak=streaks([...level.days.values()],playerDate());
-    const title=c.complete?'Закрыто за '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
+    const title=!t.coverage?'Расчёт ранов пока недоступен':c.complete?'Закрыто за '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
     const covered=c.steps.at(-1)?.[1]||0;
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
-    const track='<section class="track"><h2>'+title+'</h2>'+(!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
+    const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
     const stats=stat('Попытки',number(t.attempts),'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'За всё время')+
       stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
       stat('Рекорд с 0%',pct(t.bestFromZeroUnits))+
@@ -422,4 +422,5 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   document.addEventListener('visibilitychange',poll);
   refresh(false);
 })();
+
 
