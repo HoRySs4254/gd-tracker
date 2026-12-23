@@ -264,7 +264,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function drawDay(d){
     const date=parseDayKey(d.dayKey),r=d.bestRow;
     const label=date.getDate()+' '+MONTHS_SHORT[date.getMonth()]+(date.getFullYear()===new Date().getFullYear()?'':" ’"+String(date.getFullYear()).slice(-2));
-    const range=r?'<span>'+run(r.startUnits,r.bestEnd,r.bestEndCount)+'</span><span class="rail"><i style="margin-left:'+r.startUnits/UNITS+'%;width:'+Math.max(0,(r.bestEnd-r.startUnits)/UNITS)+'%"></i></span>':'—';
+    const repeat=r?r.endStats.filter(e=>pct(e.endUnits)===pct(r.bestEnd)).reduce((n,e)=>n+e.count,0):0;
+    const range=r?'<span>'+run(r.startUnits,r.bestEnd,repeat)+'</span><span class="rail"><i style="margin-left:'+r.startUnits/UNITS+'%;width:'+Math.max(0,(r.bestEnd-r.startUnits)/UNITS)+'%"></i></span>':'—';
     return '<details data-day="'+d.dayKey+'" '+(opened.has(d.dayKey)?'open':'')+'><summary class="row"><span class="date">'+label+'<small>'+WEEKDAYS_SHORT[date.getDay()]+'</small></span><span>'+number(d.attempts)+'</span><span>'+formatSpan(d.playtimeNs)+'</span><span class="zero">'+pct(d.dayFromZeroUnits)+'</span><span class="run">'+range+'</span></summary><div class="detail"></div></details>';
   }
   function details(el){
@@ -272,20 +273,40 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const box=el.querySelector('.detail');
     box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · После смерти '+formatSpan(d.deadNs)+'</p>';
     if(!d.rows.length){box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
-    box.innerHTML+='<div class="line"><b>Раны по стартовым позициям</b><div class="space"></div><select aria-label="Порядок ранов"><option value="progress">По прогрессу</option><option value="start">По старту</option><option value="end">По финишу</option></select></div><div class="items"></div>';
+    box.innerHTML+='<div class="line"><b>Раны по позициям</b><div class="space"></div><select aria-label="Порядок ранов"><option value="progress">По прогрессу</option><option value="start">По старту</option><option value="end">По финишу</option></select></div><div class="items"></div>';
     const sel=box.querySelector('select');
     sel.value=state.sortBy;
+    let all=false;
     function rows(){
       const gain=r=>r.bestEnd-r.startUnits;
       const list=d.rows.slice().sort((a,b)=>sel.value==='start'?a.startUnits-b.startUnits:sel.value==='end'?b.bestEnd-a.bestEnd:gain(b)-gain(a));
-      box.querySelector('.items').innerHTML=list.map((r,i)=>{
-        const item=(s,sub)=>'<div class="item'+(sub?' sub':'')+'"><span>'+run(r.startUnits,s.endUnits,s.count)+'</span><span class="gain">+'+Math.round((s.endUnits-r.startUnits)/UNITS)+'%</span>'+(sub?'':'<button '+(!r.subRuns.length?'disabled':'')+' data-extra="'+i+'">'+number(r.attempts)+' поп.'+(r.subRuns.length?' ▾':'')+'</button>')+'</div>';
-        return item(r.endStats[0],false)+'<div hidden data-list="'+i+'">'+r.subRuns.map(s=>item(s,true)).join('')+'</div>';
+      const area=box.querySelector('.items');
+      const shown=all?list:list.slice(0,6);
+      area.innerHTML=shown.map((r,i)=>{
+        const stats=[];
+        for(const e of r.endStats){
+          const end=pct(e.endUnits);
+          const last=stats.at(-1);
+          if(last && last.end===end)last.count+=e.count;
+          else stats.push({end,count:e.count});
+        }
+        const best=stats.shift();
+        const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b><span class="gain">+'+Math.round(gain(r)/UNITS)+'%</span><small>'+number(r.attempts)+' поп.</small>';
+        if(!stats.length)return '<div class="slot"><div class="result">'+content+'</div></div>';
+        return '<div class="slot"><button type="button" class="result" aria-expanded="false">'+content+'</button><div class="ends" hidden><span>Ещё с '+pct(r.startUnits)+'</span>'+stats.map(e=>'<span>'+e.end+copies(e.count)+'</span>').join('')+'</div></div>';
       }).join('');
-      box.querySelectorAll('button[data-extra]').forEach(btn=>btn.onclick=()=>{
-        const extra=box.querySelector('[data-list="'+btn.dataset.extra+'"]');
-        extra.hidden=!extra.hidden;btn.setAttribute('aria-expanded',String(!extra.hidden));
+      area.querySelectorAll('button.result').forEach(btn=>btn.onclick=()=>{
+        const extra=btn.nextElementSibling;
+        extra.hidden=!extra.hidden;
+        btn.setAttribute('aria-expanded',String(!extra.hidden));
       });
+      if(list.length>6){
+        const more=document.createElement('button');
+        more.className='allRuns';
+        more.textContent=all?'Свернуть':'Все позиции ('+list.length+')';
+        more.onclick=()=>{all=!all;rows()};
+        area.append(more);
+      }
     }
     sel.onchange=()=>{state.sortBy=sel.value;writeStorage(LS.sort,sel.value);rows()};
     rows();
