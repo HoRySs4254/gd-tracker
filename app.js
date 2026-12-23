@@ -202,7 +202,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       days.set(day.dayKey,day);
     }
     computeRecordFromZero(days,totals.legacy);
-    return {key,name,totals,days,metadata:{},general:{}};
+    return {key,name,totals,days,gdId:raw.gdId,showcase:raw.showcase};
   }
   async function refresh(force) {
     if (refreshing) return;
@@ -374,6 +374,69 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   window.addEventListener('hashchange',()=>switchTab(location.hash==='#level'));
   switchTab(full);
 
+  const demonCache=new Map();
+  let bannerKey='',lastBanner=0;
+  async function getDemon(id){
+    if(!Number.isSafeInteger(id)||id<1)return null;
+    const cached=demonCache.get(id);
+    if(cached&&Date.now()-cached.time<1800000)return cached.level;
+    try{
+      const response=await fetch('https://api.demonlist.org/level/classic/get?ingame_id='+id,
+        {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)});
+      if(!response.ok)return null;
+      const {data}=await response.json();
+      if(data?.ingame_id!==id||!Number.isSafeInteger(data.id)||!Number.isSafeInteger(data.placement)||data.placement<1)return null;
+      demonCache.set(id,{time:Date.now(),level:data});
+      return data;
+    }catch{return cached?.level||null}
+  }
+  async function banner(level){
+    const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase]);
+    if(token===bannerKey&&Date.now()-lastBanner<1800000)return;
+    const same=token===bannerKey;
+    bannerKey=token;lastBanner=Date.now();
+    const hero=$('hero'),rank=$('rank'),title=$('title');
+    if(!same){
+      hero.classList.remove('loaded');
+      rank.hidden=true;
+      title.textContent=level.name;
+      document.title=level.name+' · GD tracker';
+      if(level.showcase){
+        try{
+          const url=new URL(level.showcase);
+          if(url.protocol==='https:'&&!url.username&&!url.password){
+            const link=document.createElement('a');
+            link.href=url.href;
+            link.target='_blank';link.rel='noopener noreferrer';
+            link.title='Смотреть шоукейс';
+            link.textContent=level.name;
+            title.replaceChildren(link);
+          }
+        }catch{}
+      }
+    }
+    const data=await getDemon(level.gdId);
+    if(token!==bannerKey||!data)return;
+    if(data.name&&level.key.startsWith('level:')){
+      (title.querySelector('a')||title).textContent=data.name;
+      const option=Array.from($('level').options).find(o=>o.value===level.key);
+      if(option)option.textContent=data.name;
+      document.title=data.name+' · GD tracker';
+    }
+    rank.textContent='#'+data.placement+' GDL';
+    rank.href='https://demonlist.org/classic/'+data.placement;
+    rank.title='Global Demonlist · '+data.name;
+    rank.hidden=false;
+    const img=new Image();
+    img.alt='';img.referrerPolicy='no-referrer';
+    img.onload=()=>{
+      if(token!==bannerKey)return;
+      $('cover').replaceChildren(img);
+      hero.classList.add('loaded');
+    };
+    img.src='https://thumbnails.demonlist.org/classic/'+data.id+'.webp';
+  }
+
   function render(){
     renderStatus();
     const list=[...state.analysis.values()];
@@ -383,8 +446,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     current=active.key;
     if(full)overview(active);
     $('level').replaceChildren(...list.map(l=>new Option(l.name,l.key,false,l===active)));
-    $('title').textContent=active.name;
-    document.title=active.name+' · GD tracker';
+    banner(active);
     const cutoff=state.dayRange==='all'?'':addDaysKey(dayKeyOfDate(new Date()),1-Number(state.dayRange));
     const days=[...active.days.values()].filter(d=>d.dayKey>=cutoff).sort((a,b)=>b.dayKey.localeCompare(a.dayKey));
     const sum=k=>days.reduce((acc,d)=>acc+d[k],0);
@@ -417,7 +479,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   $('refresh').onclick=()=>refresh(true);
   $('auto').checked=state.autoRefresh;
   $('auto').onchange=e=>{state.autoRefresh=e.target.checked;writeStorage(LS.auto,state.autoRefresh);if(state.autoRefresh)refresh(true)};
-  function poll(){if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
+  function poll(){if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
   refresh(false);
