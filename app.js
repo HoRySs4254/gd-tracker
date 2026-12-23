@@ -314,6 +314,66 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     rows();
   }
 
+  function streaks(days,today){
+    const dates=days.filter(d=>d.playtimeNs>1800e9).map(d=>d.dayKey).sort();
+    let last=null,length=0,best=0;
+    for(const date of dates){
+      length=last&&addDaysKey(last,1)===date?length+1:1;
+      best=Math.max(best,length);
+      last=date;
+    }
+    const current=(last===today||last===addDaysKey(today,-1))?length:0;
+    return {days:dates.length,current,best};
+  }
+  function playerDate(){
+    const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+    const get=type=>parts.find(p=>p.type===type).value;
+    return get('year')+'-'+get('month')+'-'+get('day');
+  }
+  const quantity=(n,one,few,many)=>number(n)+' '+({one,few,many}[plural.select(n)]||many);
+  const dayCount=n=>quantity(n,'день','дня','дней');
+  function overview(level){
+    const t=level.totals, best=t.bestResult;
+    const c=t.coverage||{steps:[],complete:false};
+    const streak=streaks([...level.days.values()],playerDate());
+    const title=c.complete?'Закрыто за '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
+    const covered=c.steps.at(-1)?.[1]||0;
+    const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
+    const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
+    const track='<section class="track"><h2>'+title+'</h2>'+(!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
+    const stats=stat('Попытки',number(t.attempts),'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'За всё время')+
+      stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
+      stat('Рекорд с 0%',pct(t.bestFromZeroUnits))+
+      stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
+      stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
+    $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
+  }
+  let full=location.hash==='#level';
+  function switchTab(value){
+    full=value;
+    $('daily').hidden=full;
+    $('overall').hidden=!full;
+    $('period').hidden=full;
+    $('dayTab').setAttribute('aria-selected',String(!full));
+    $('levelTab').setAttribute('aria-selected',String(full));
+    if(active&&full)overview(active);
+  }
+  function pickTab(value){
+    history.replaceState(null,'',value?'#level':'#days');
+    switchTab(value);
+  }
+  $('dayTab').onclick=()=>pickTab(false);
+  $('levelTab').onclick=()=>pickTab(true);
+  $('tabs').onkeydown=e=>{
+    if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){
+      e.preventDefault();
+      pickTab(e.key==='Home'?false:e.key==='End'?true:!full);
+      $(full?'levelTab':'dayTab').focus();
+    }
+  };
+  window.addEventListener('hashchange',()=>switchTab(location.hash==='#level'));
+  switchTab(full);
+
   function render(){
     renderStatus();
     const list=[...state.analysis.values()];
@@ -321,6 +381,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(!list.length){if(!state.error)$('status').textContent='Нет опубликованных уровней';return}
     active=state.analysis.get(current)||list[0];
     current=active.key;
+    if(full)overview(active);
     $('level').replaceChildren(...list.map(l=>new Option(l.name,l.key,false,l===active)));
     $('title').textContent=active.name;
     document.title=active.name+' · GD tracker';
@@ -356,7 +417,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   $('refresh').onclick=()=>refresh(true);
   $('auto').checked=state.autoRefresh;
   $('auto').onchange=e=>{state.autoRefresh=e.target.checked;writeStorage(LS.auto,state.autoRefresh);if(state.autoRefresh)refresh(true)};
-  function poll(){if(state.autoRefresh&&!document.hidden)refresh(false)}
+  function poll(){if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
   refresh(false);
