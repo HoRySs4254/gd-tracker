@@ -8,7 +8,7 @@
   const TOP_ROWS = 8;
   const TOP_SUB_RUNS = 5; // сколько следующих лучших ранов показывать по клику на строку
   const MAX_END_STATS = TOP_SUB_RUNS + 1; // лучший ран + запас для топ-5 остальных
-  const POLL_MS = 10000;
+  const POLL_MS = 60000;
   const LS = {
     levels: 'dtws.selectedLevels.v1',
     range: 'dtws.dayRange.v1',
@@ -801,7 +801,7 @@
       const fallbackKey = `level-${idx}`;
       const key = String(raw.key == null || raw.key === '' ? fallbackKey : raw.key);
       try {
-        const analyzed = analyzeLevel(Object.assign({}, raw, { key }));
+        const analyzed = unpack(raw);
         state.analysis.set(key, analyzed);
         known.push(key);
       } catch (err) {
@@ -844,21 +844,21 @@
     }));
   }
 
-  let localFile;
-  async function remember(handle) {
-    return new Promise((resolve,reject)=>{
-      const req=indexedDB.open('gd-tracker-files',1);
-      req.onupgradeneeded=()=>req.result.createObjectStore('files');
-      req.onerror=()=>reject(req.error);
-      req.onsuccess=()=>{
-        const db=req.result;
-        const tx=db.transaction('files',handle?'readwrite':'readonly');
-        const store=tx.objectStore('files');
-        const op=handle?store.put(handle,'stats'):store.get('stats');
-        tx.oncomplete=()=>{db.close();resolve(op.result)};
-        tx.onabort=()=>{db.close();reject(tx.error)};
-      };
-    });
+  function unpack(raw) {
+    const {key,name,totals}=raw;
+    const days=new Map();
+    for(const d of raw.days){
+      const rows=d.rows.map(([startUnits,attempts,ends])=>{
+        const endStats=ends.map(([endUnits,count])=>({endUnits,count,sourceKey:key,sourceName:name,ts:0,startedAt:null}));
+        return {startUnits,attempts,endStats,bestEnd:endStats[0].endUnits,bestEndCount:endStats[0].count,
+          sourceKey:key,sourceName:name,bestTs:0,bestStartedAt:null};
+      });
+      const day={...d,rows,firstTs:0,lastTs:0};
+      finalizeBucket(day);
+      days.set(day.dayKey,day);
+    }
+    computeRecordFromZero(days,totals.legacy);
+    return {key,name,totals,days,metadata:{},general:{}};
   }
   async function refresh(force) {
     if (refreshing) return;
@@ -868,20 +868,17 @@
     let changed = false;
     if (force) setBusy(true);
     try {
-      {
-        if(!localFile){
-          applySnapshot({levels:[]},{hasData:false});
-        } else {
-          const file = localFile.getFile ? await localFile.getFile() : localFile;
-          if(force || state.fileStamp!==file.lastModified){
-            const data=JSON.parse(await file.text());
-            if(!Array.isArray(data?.levels)) throw Error('Выберите snapshot.json');
-            applySnapshot(data,{hasData:true,levels:data.levels.length,receivedAt:Math.floor(file.lastModified/1000)});
-            state.fileStamp=file.lastModified;
-          }
-        }
-        changed=force || !wasLoaded || state.fileStamp!==state.lastRenderedStamp; state.lastRenderedStamp=state.fileStamp; state.error=null; return;
+      const stamp=force?Date.now():Math.floor(Date.now()/60000);
+      const url='https://raw.githubusercontent.com/HoRySs4254/gd-tracker/stats/daily.json?v='+stamp;
+      const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(20000)});
+      if(!response.ok)throw Error('GitHub '+response.status);
+      const data=await response.json();
+      if(data.format!==2||!Array.isArray(data.levels))throw Error('Формат данных');
+      if(force||!state.snapshot||state.snapshot.sentAt!==data.sentAt){
+        applySnapshot(data,{hasData:true,levels:data.levels.length,receivedAt:data.sentAt});
+        changed=true;
       }
+      state.error=null;
     } catch (err) {
       state.error = err && err.message ? err.message : String(err);
     } finally {
@@ -940,8 +937,8 @@
     el.classList.remove('is-error', 'is-ok');
     if (state.error) {
       el.textContent = state.snapshot
-        ? 'Файл недоступен — показаны последние загруженные данные'
-        : 'Файл недоступен';
+        ? 'GitHub недоступен — показаны последние загруженные данные'
+        : 'GitHub недоступен';
       el.classList.add('is-error');
       return;
     }
@@ -951,7 +948,7 @@
       return;
     }
     if (!st || !st.hasData) {
-      el.textContent='Выберите snapshot.json';
+      el.textContent='Ожидание статистики';
       return;
     }
     const parts = [];
@@ -970,8 +967,8 @@
     els.errorBanner.hidden = !state.error;
     if (state.error) {
       els.errorBanner.textContent = hasLevels
-        ? `Не удалось обновить файл (${state.error}). Показаны последние загруженные данные.`
-        : `Не удалось прочитать файл (${state.error}). Выберите snapshot.json заново.`;
+        ? `Не удалось обновить статистику (${state.error}). Показаны последние загруженные данные.`
+        : `Не удалось получить статистику (${state.error}). Нажмите «Обновить».`;
     }
     if (!state.loadedOnce) {
       els.empty.hidden = true;
@@ -1210,7 +1207,6 @@
               <span class="progress-bar"><span style="width:${barWidth.toFixed(2)}%"></span></span>
             </div>
           </td>
-          <td class="num time-col" title="${esc(whenTitle)}">${formatClock(row.bestTs)}</td>
         </tr>`;
 
         if (!isRunOpen) return mainRow;
@@ -1241,7 +1237,6 @@
                 <span class="progress-bar"><span style="width:${subBar.toFixed(2)}%"></span></span>
               </div>
             </td>
-            <td class="num time-col" title="${esc(subWhenTitle)}">${formatClock(stat.ts)}</td>
           </tr>`;
         }).join('');
         return mainRow + subRowsHtml;
@@ -1258,7 +1253,6 @@
         <thead><tr>
           <th title="Лучшая попытка для каждой стартовой позиции: старт → конец">Лучшие раны</th>
           <th>Прогресс</th>
-          <th class="num" title="Время завершения лучшей попытки (локальное)">Когда</th>
         </tr></thead>
         <tbody>${bodyRows}</tbody>
       </table></div>${footer}`;
@@ -1661,25 +1655,6 @@
     els.sortBy = document.getElementById('sort-by');
     els.autoRefresh = document.getElementById('auto-refresh');
 
-    const choose=document.getElementById('openFile');
-    document.getElementById('connectFile').onclick=()=>choose.click();
-    let saved;
-    const input=document.getElementById('fileInput');
-    input.onchange=()=>{if(input.files[0]){localFile=input.files[0];refresh(true)}};
-    document.getElementById('openFile').onclick=async()=>{
-      if(saved){
-        const handle=saved; saved=null;
-        if(await handle.requestPermission({mode:'read'}).catch(()=>false)==='granted'){
-          localFile=handle;refresh(true);return;
-        }
-        return;
-      }
-      if(!window.showOpenFilePicker) return input.click();
-      try{
-        [localFile]=await window.showOpenFilePicker({types:[{description:'GD tracker',accept:{'application/json':['.json']}}]});
-        remember(localFile).catch(()=>{}); refresh(true);
-      }catch(e){if(e.name!=='AbortError') input.click()}
-    };
     loadPrefs();
     els.dayRange.value = state.dayRange;
     els.sortBy.value = state.sortBy;
@@ -1707,13 +1682,6 @@
     });
 
     refresh(false);
-    if(window.showOpenFilePicker) remember().then(async h=>{
-      if(!h || localFile)return;
-      const access=await h.queryPermission({mode:'read'});
-      if(localFile)return;
-      if(access==='granted'){localFile=h;refresh(true)}
-      else if(access==='prompt'){saved=h;document.getElementById('connectFile').textContent='Разрешить чтение snapshot.json'}
-    }).catch(()=>{});
     window.setInterval(() => {
       if (state.autoRefresh && !document.hidden) refresh(false);
     }, POLL_MS);
@@ -1722,6 +1690,10 @@
     });
   }
 
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports={analyzeLevel,unpack,mergeAnalyses,applySnapshot,state,renderLevelDayTables,els};
+    return;
+  }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
