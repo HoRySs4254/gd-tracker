@@ -202,7 +202,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       days.set(day.dayKey,day);
     }
     computeRecordFromZero(days,totals.legacy);
-    return {key,name,totals,days,gdId:raw.gdId,showcase:raw.showcase};
+    return {key,name,totals,days,gdId:raw.gdId,showcase:raw.showcase,bannerUrl:raw.bannerUrl};
   }
   async function refresh(force) {
     if (refreshing) return;
@@ -390,8 +390,68 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       return data;
     }catch{return cached?.level||null}
   }
+  function coverSources(level){
+    const urls=[];
+    if(level.bannerUrl){
+      try{
+        const u=new URL(level.bannerUrl);
+        if(u.protocol==='https:'&&!u.username&&!u.password)urls.push(u.href);
+      }catch{}
+    }
+    try{
+      const u=new URL(level.showcase);
+      const host=u.hostname.replace(/^(www|m|music)\./,'');
+      const path=u.pathname.split('/');
+      let id='';
+      if(host==='youtu.be')id=path[1];
+      if(host==='youtube.com'||host==='youtube-nocookie.com'){
+        if(path[1]==='watch')id=u.searchParams.get('v');
+        else if(['embed','shorts','live','v'].includes(path[1]))id=path[2];
+      }
+      if(/^[\w-]{11}$/.test(id)){
+        for(const size of ['maxresdefault','sddefault','hqdefault'])
+          urls.push('https://i.ytimg.com/vi/'+id+'/'+size+'.jpg');
+      }
+    }catch{}
+    return [...new Set(urls)];
+  }
+  function loadCover(src){
+    return new Promise(resolve=>{
+      const img=new Image();
+      img.alt='';
+      img.referrerPolicy='no-referrer';
+      const finish=value=>{
+        clearTimeout(timer);
+        img.onload=img.onerror=null;
+        resolve(value);
+      };
+      const timer=setTimeout(()=>finish(null),6500);
+      img.onload=()=>finish(img.naturalWidth>=200&&img.naturalHeight>=90?img:null);
+      img.onerror=()=>finish(null);
+      img.src=src;
+    });
+  }
+  async function drawCover(level,token,demon){
+    const sources=coverSources(level);
+    for(const src of sources){
+      const image=await loadCover(src);
+      if(token!==bannerKey)return;
+      if(image){
+        $('cover').replaceChildren(image);
+        $('hero').classList.add('loaded');
+        return;
+      }
+    }
+    const data=await demon;
+    if(token!==bannerKey||!data)return;
+    const fallback=await loadCover('https://thumbnails.demonlist.org/classic/'+data.id+'.webp');
+    if(token!==bannerKey||!fallback)return;
+    $('cover').replaceChildren(fallback);
+    $('hero').classList.add('loaded');
+  }
+
   async function banner(level){
-    const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase]);
+    const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase,level.bannerUrl]);
     if(token===bannerKey&&Date.now()-lastBanner<1800000)return;
     const same=token===bannerKey;
     bannerKey=token;lastBanner=Date.now();
@@ -415,7 +475,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         }catch{}
       }
     }
-    const data=await getDemon(level.gdId);
+    const demon=getDemon(level.gdId);
+    drawCover(level,token,demon);
+    const data=await demon;
     if(token!==bannerKey||!data)return;
     if(data.name&&level.key.startsWith('level:')){
       (title.querySelector('a')||title).textContent=data.name;
@@ -427,14 +489,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     rank.href='https://demonlist.org/classic/'+data.placement;
     rank.title='Global Demonlist · '+data.name;
     rank.hidden=false;
-    const img=new Image();
-    img.alt='';img.referrerPolicy='no-referrer';
-    img.onload=()=>{
-      if(token!==bannerKey)return;
-      $('cover').replaceChildren(img);
-      hero.classList.add('loaded');
-    };
-    img.src='https://thumbnails.demonlist.org/classic/'+data.id+'.webp';
   }
 
   function render(){
