@@ -238,6 +238,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
 
   const $=id=>document.getElementById(id);
   const number=n=>nf.format(n);
+  const plural=new Intl.PluralRules('ru');
+  const attemptsLabel=n=>number(n)+' '+({one:'попытка',few:'попытки',many:'попыток'}[plural.select(n)]||'попыток');
   const pct=u=>u==null||u<0?'—':(u>=UNITS*100?100:Math.min(99,Math.round(u/UNITS)))+'%';
   const copies=n=>n>1?' <em>×'+number(n)+'</em>':'';
   const run=(a,b,n)=>pct(a)+' – '+pct(b)+copies(n);
@@ -291,7 +293,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
           else stats.push({end,count:e.count});
         }
         const best=stats.shift();
-        const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b><span class="gain">+'+Math.round(gain(r)/UNITS)+'%</span><small>'+number(r.attempts)+' поп.</small>';
+        const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b><small>'+attemptsLabel(r.attempts)+'</small>';
         if(!stats.length)return '<div class="slot"><div class="result">'+content+'</div></div>';
         return '<div class="slot"><button type="button" class="result" aria-expanded="false">'+content+'</button><div class="ends" hidden><span>Ещё с '+pct(r.startUnits)+'</span>'+stats.map(e=>'<span>'+e.end+copies(e.count)+'</span>').join('')+'</div></div>';
       }).join('');
