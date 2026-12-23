@@ -1,5 +1,5 @@
 /* GD tracker — локальный дашборд статистики Death Tracker.
- * Данные приходят снимком с локального сервера: { version, source, sentAt, levels: [...] }.
+ * Данные приходят снимком из файла: { version, source, sentAt, levels: [...] }.
  * Вся агрегация выполняется в браузере, даты — в локальном часовом поясе пользователя. */
 (() => {
   'use strict';
@@ -845,7 +845,21 @@
   }
 
   let localFile;
-  const remote = !['localhost','127.0.0.1'].includes(location.hostname);
+  async function remember(handle) {
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('gd-tracker-files',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('files');
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const db=req.result;
+        const tx=db.transaction('files',handle?'readwrite':'readonly');
+        const store=tx.objectStore('files');
+        const op=handle?store.put(handle,'stats'):store.get('stats');
+        tx.oncomplete=()=>{db.close();resolve(op.result)};
+        tx.onabort=()=>{db.close();reject(tx.error)};
+      };
+    });
+  }
   async function refresh(force) {
     if (refreshing) return;
     refreshing = true;
@@ -854,7 +868,7 @@
     let changed = false;
     if (force) setBusy(true);
     try {
-      if(localFile || remote){
+      {
         if(!localFile){
           applySnapshot({levels:[]},{hasData:false});
         } else {
@@ -868,21 +882,6 @@
         }
         changed=force || !wasLoaded || state.fileStamp!==state.lastRenderedStamp; state.lastRenderedStamp=state.fileStamp; state.error=null; return;
       }
-      const statusRes = await fetch('/api/status?_=' + Date.now(), { cache: 'no-store' });
-      if (!statusRes.ok) throw new Error('HTTP ' + statusRes.status);
-      const status = await statusRes.json();
-      if (force || !state.snapshot || status.receivedAt !== state.receivedAt) {
-        const dataRes = await fetch('/api/data?_=' + Date.now(), { cache: 'no-store' });
-        if (!dataRes.ok) throw new Error('HTTP ' + dataRes.status);
-        const snapshot = await dataRes.json();
-        if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.levels)) {
-          throw new Error('некорректный формат снимка');
-        }
-        applySnapshot(snapshot, status);
-        changed = true;
-      }
-      state.status = status;
-      state.error = null;
     } catch (err) {
       state.error = err && err.message ? err.message : String(err);
     } finally {
@@ -941,8 +940,8 @@
     el.classList.remove('is-error', 'is-ok');
     if (state.error) {
       el.textContent = state.snapshot
-        ? 'Сервер недоступен — показаны последние загруженные данные'
-        : 'Сервер недоступен';
+        ? 'Файл недоступен — показаны последние загруженные данные'
+        : 'Файл недоступен';
       el.classList.add('is-error');
       return;
     }
@@ -952,7 +951,7 @@
       return;
     }
     if (!st || !st.hasData) {
-      if(remote){el.textContent='Выберите snapshot.json';return} el.textContent = 'Данных пока нет — запустите игру с модом или make-snapshot.cmd';
+      el.textContent='Выберите snapshot.json';
       return;
     }
     const parts = [];
@@ -971,8 +970,8 @@
     els.errorBanner.hidden = !state.error;
     if (state.error) {
       els.errorBanner.textContent = hasLevels
-        ? `Не удалось обновить данные с сервера (${state.error}). Показаны последние загруженные данные.`
-        : `Не удалось получить данные от сервера (${state.error}). Убедитесь, что Start-Server.bat запущен, и нажмите «Обновить».`;
+        ? `Не удалось обновить файл (${state.error}). Показаны последние загруженные данные.`
+        : `Не удалось прочитать файл (${state.error}). Выберите snapshot.json заново.`;
     }
     if (!state.loadedOnce) {
       els.empty.hidden = true;
@@ -1662,13 +1661,23 @@
     els.sortBy = document.getElementById('sort-by');
     els.autoRefresh = document.getElementById('auto-refresh');
 
+    const choose=document.getElementById('openFile');
+    document.getElementById('connectFile').onclick=()=>choose.click();
+    let saved;
     const input=document.getElementById('fileInput');
     input.onchange=()=>{if(input.files[0]){localFile=input.files[0];refresh(true)}};
     document.getElementById('openFile').onclick=async()=>{
+      if(saved){
+        const handle=saved; saved=null;
+        if(await handle.requestPermission({mode:'read'}).catch(()=>false)==='granted'){
+          localFile=handle;refresh(true);return;
+        }
+        return;
+      }
       if(!window.showOpenFilePicker) return input.click();
       try{
         [localFile]=await window.showOpenFilePicker({types:[{description:'GD tracker',accept:{'application/json':['.json']}}]});
-        refresh(true);
+        remember(localFile).catch(()=>{}); refresh(true);
       }catch(e){if(e.name!=='AbortError') input.click()}
     };
     loadPrefs();
@@ -1698,6 +1707,13 @@
     });
 
     refresh(false);
+    if(window.showOpenFilePicker) remember().then(async h=>{
+      if(!h || localFile)return;
+      const access=await h.queryPermission({mode:'read'});
+      if(localFile)return;
+      if(access==='granted'){localFile=h;refresh(true)}
+      else if(access==='prompt'){saved=h;document.getElementById('connectFile').textContent='Разрешить чтение snapshot.json'}
+    }).catch(()=>{});
     window.setInterval(() => {
       if (state.autoRefresh && !document.hidden) refresh(false);
     }, POLL_MS);
