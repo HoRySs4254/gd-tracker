@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GD tracker — статистика по дням</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">GD</div>
+        <div>
+          <div class="brand-title">GD tracker</div>
+          <div class="brand-sub">Geometry Dash · HoRySs</div>
+        </div>
+      </div>
+      <div class="topbar-right"><button class="btn" id="openFile">Открыть JSON</button><input id="fileInput" type="file" accept=".json" hidden>
+        <div id="sync-status" class="sync-status">Загрузка данных…</div>
+        <label class="auto-refresh" title="Проверять обновления на сервере каждые 10 секунд">
+          <input type="checkbox" id="auto-refresh" checked>
+          <span>Автообновление</span>
+        </label>
+        <button type="button" class="btn btn-primary" data-action="refresh" id="refresh-btn">Обновить</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div id="error-banner" class="banner banner-error" hidden></div>
+
+    <section id="loading-state" class="empty">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Загрузка данных…</p>
+    </section>
+
+    <section id="empty-state" class="empty" hidden>
+      <div class="empty-icon" aria-hidden="true">GD</div>
+      <h1>Пока нет данных для отображения</h1>
+      <p class="empty-lead">Дашборд показывает статистику выбранных уровней из Death Tracker. Чтобы данные появились:</p>
+      <ol class="steps">
+        <li>Запустите локальный сервер: <code>Start-Server.bat</code> в папке <code>gd-tracker</code>.</li>
+        <li>В настройках мода <strong>GD tracker</strong> впишите нужные уровни (ID, key или точное название) через запятую. Поле <em>Server URL</em> оставьте по умолчанию: <code>http://127.0.0.1:8765/api/ingest</code>.</li>
+        <li>Запустите Geometry Dash: мод отправит снимок при запуске, по таймеру и после выхода с уровня. Для проверки без игры можно выполнить в PowerShell:
+          <pre><code>.\tools\make-snapshot.cmd -Levels "64658786,82882105,148-editor"</code></pre>
+        </li>
+      <li>На GitHub Pages нажмите «Открыть JSON» и выберите <code>data/snapshot.json</code>. Данные останутся в браузере.</li></ol>
+      <button type="button" class="btn btn-primary" data-action="refresh">Проверить ещё раз</button>
+    </section>
+
+    <div id="dashboard" hidden>
+      <section id="summary" class="summary-grid" aria-label="Сводка"></section>
+
+      <section class="panel filters">
+        <div class="filters-row">
+          <div class="filter-group filter-levels">
+            <div class="filter-label">
+              <span>Уровни</span>
+              <button type="button" class="link-btn" data-action="select-all-levels">выбрать все</button>
+              <button type="button" class="link-btn" data-action="open-group-editor">свести уровни</button>
+            </div>
+            <div id="level-chips" class="chips"></div>
+            <div class="group-chips-block">
+              <div class="chips" id="group-chips" hidden></div>
+              <button type="button" class="link-btn" id="restore-mod-groups" data-action="restore-mod-groups" hidden></button>
+            </div>
+            <div id="group-editor" class="group-editor" hidden></div>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label" for="day-range">Период</label>
+            <select id="day-range" class="select">
+              <option value="all">Все дни</option>
+              <option value="7">Последние 7 дней</option>
+              <option value="30">Последние 30 дней</option>
+              <option value="90">Последние 90 дней</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label" for="sort-by">Сортировка попыток</label>
+            <select id="sort-by" class="select">
+              <option value="progress">По прогрессу (конец − старт)</option>
+              <option value="end">По лучшему концу</option>
+              <option value="start">По стартовой позиции</option>
+              <option value="time">По времени завершения</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint">
+          В карточке уровня за день — лучшая попытка для каждой стартовой позиции. «Прогресс» = конец − старт,
+          «Когда» — время завершения лучшей попытки. Строку со значком ▸ можно нажать — раскроются ещё до 5
+          лучших ранов с этого же старта. «Лучший результат за день» показывается как старт → конец
+          (с прогрессом от старта), а не просто как процент конца. Кнопка «Свести уровни» позволяет
+          считать несколько уровней (например, PPF StartPos и Plasma Pulse Finale) вместе.
+          «Лучший с 0% за день» — лучший процент с 0% именно за этот день, «Рекорд с 0%» —
+          лучший результат с 0% за всё время до этого дня включительно (будущие рекорды не показываются).
+          Время в игре относится к дню начала сессии, даже если сессия перешла через полночь;
+          попытки — к дню завершения рана. Старые записи Death Tracker без временных меток в разбивку по дням
+          не попадают, но учтены в итогах по уровням. Даты и время показаны в вашем локальном часовом поясе.
+        </p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Итоги по уровням</h2>
+          <p class="panel-sub">Полная статистика Death Tracker по выбранным уровням — независимо от фильтра дней.</p>
+        </div>
+        <div class="table-wrap" id="level-totals"></div>
+      </section>
+
+      <div class="day-layout">
+        <section id="days" class="days" aria-live="polite"></section>
+
+        <aside class="day-layout-side">
+          <section class="panel" id="level-days-panel">
+            <div class="panel-head">
+              <h2>По дням</h2>
+              <p class="panel-sub">Лучший рекорд с 0% за день, попытки, время в игре, лучший прогресс и рекорд с 0% в целом.</p>
+            </div>
+            <div id="level-day-tables" class="level-day-tables"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Локальный дашборд. Источник данных — Death Tracker (<code>elohmrow.death_tracker</code>), передача — мод <code>horyss.gd-tracker</code>.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
