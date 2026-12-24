@@ -858,7 +858,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       color=color||'#c3a5ff';
       colors.set(image.src,color);
     }
-    if(token===bannerKey)$('view').style.setProperty('--violet',color);
+    if(token===bannerKey)document.body.style.setProperty('--level-accent',color);
   }
   function showCover(image){
     const cover=$('cover');
@@ -889,7 +889,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(token!==bannerKey)return;
     const fallback=data&&await loadCover('https://thumbnails.demonlist.org/classic/'+data.id+'.webp');
     if(token!==bannerKey)return;
-    if(!fallback){$('cover').replaceChildren();$('view').style.removeProperty('--violet');return}
+    if(!fallback){$('cover').replaceChildren();document.body.style.removeProperty('--level-accent');return}
     showCover(fallback);
     $('hero').classList.add('loaded');
   }
@@ -948,7 +948,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('picker').hidden=$('backHome').hidden=$('view').hidden=home;
     $('status').hidden=true;
     if(home){
-      $('cover').replaceChildren();$('view').style.removeProperty('--violet');
+      $('cover').replaceChildren();document.body.style.removeProperty('--level-accent');
       active=null;bannerKey='';showHome(list);return;
     }
     active=target;
