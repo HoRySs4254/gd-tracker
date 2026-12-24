@@ -184,8 +184,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const map=new Map(data.levels.map(l=>[l.key,unpack(l)]));
     state.analysis=map; state.snapshot=data; state.receivedAt=status.receivedAt;
   }
+  const playtimeWithDeaths=entry=>(entry.playtimeNs||0)+(entry.deadNs||0);
   function unpack(raw) {
-    const {key,name,totals}=raw;
+    const {key,name}=raw;
+    const totals={...raw.totals,playtimeNs:playtimeWithDeaths(raw.totals)};
     const days=new Map();
     for(const d of raw.days){
       const rows=d.rows.map(([startUnits,attempts,ends])=>{
@@ -193,7 +195,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         return {startUnits,attempts,endStats,bestEnd:endStats[0].endUnits,bestEndCount:endStats[0].count,
           sourceKey:key,sourceName:name,bestTs:0,bestStartedAt:null};
       });
-      const day={...d,rows,firstTs:0,lastTs:0};
+      const day={...d,playtimeNs:playtimeWithDeaths(d),rows,firstTs:0,lastTs:0};
       finalizeBucket(day);
       days.set(day.dayKey,day);
     }
@@ -258,7 +260,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function details(el){
     const d=active.days.get(el.dataset.day);
     const box=el.querySelector('.detail');
-    box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · После смерти '+formatSpan(d.deadNs)+'</p>';
+    box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · Из плейтайма после смерти '+formatSpan(d.deadNs)+'</p>';
     if(!d.rows.length){box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
     box.innerHTML+='<div class="line"><b>Раны по позициям</b><div class="space"></div><select aria-label="Порядок ранов"><option value="progress">По прогрессу</option><option value="start">По старту</option><option value="end">По финишу</option></select></div><div class="items"></div>';
     const sel=box.querySelector('select');
@@ -327,7 +329,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
     const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
-    const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'За всё время')+
+    const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'Включая время после смерти')+
       stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
       stat('Рекорд с 0%',pct(t.bestFromZeroUnits))+
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
