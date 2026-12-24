@@ -236,8 +236,13 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       }
       if(data.format!==2||!Array.isArray(data.levels))throw Error('Формат данных');
       if(!state.snapshot||data.sentAt>state.snapshot.sentAt||(force&&data.sentAt===state.snapshot.sentAt)){
-        applySnapshot(data,{hasData:true,levels:data.levels.length,receivedAt:data.sentAt});
-        changed=true;
+        const content=({sentAt,presence,...rest})=>JSON.stringify(rest);
+        if(state.snapshot&&content(data)===content(state.snapshot)){
+          state.snapshot=data;state.receivedAt=data.sentAt;presence();
+        }else{
+          applySnapshot(data,{hasData:true,levels:data.levels.length,receivedAt:data.sentAt});
+          changed=true;
+        }
       }
       state.error=null;
     } catch (err) {
@@ -700,6 +705,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     for(const name of goals)planRow($('goals'),name);
     if(!goals.length)$('goals').innerHTML='<li class="blank">Список пока пуст</li>';
     paintTop();updateTop();
+    renderCards(list);
+  }
+  function renderCards(list){
     $('playing').setAttribute('aria-pressed',String(!completed));
     $('finished').setAttribute('aria-pressed',String(completed));
     const selected=list.filter(l=>(l.totals.bestFromZeroUnits>=100*UNITS)===completed);
@@ -730,8 +738,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const img=await loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp');
     if(img&&a.isConnected)a.prepend(img);
   }
-  $('playing').onclick=()=>{completed=false;showHome([...state.analysis.values()])};
-  $('finished').onclick=()=>{completed=true;showHome([...state.analysis.values()])};
+  $('playing').onclick=()=>{completed=false;renderCards([...state.analysis.values()])};
+  $('finished').onclick=()=>{completed=true;renderCards([...state.analysis.values()])};
 
   function switchTab(value){
     full=value;
@@ -742,8 +750,13 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(active&&full)overview(active);
   }
   function pickTab(value){
+    if(value===full)return;
+    const prev=$(full?'levelTab':'dayTab').getBoundingClientRect();
     history.replaceState(null,'',(value?'#level/':'#days/')+encodeURIComponent(current));
     switchTab(value);
+    if(calm.matches)return;
+    const tab=$(full?'levelTab':'dayTab'),next=tab.getBoundingClientRect();
+    tab.animate([{transform:'translateX('+(prev.left-next.left)+'px) scaleX('+prev.width/next.width+')'},{transform:'none'}],{duration:270,easing:'cubic-bezier(.2,.8,.2,1)',pseudoElement:'::after'});
   }
   $('dayTab').onclick=()=>pickTab(false);
   $('levelTab').onclick=()=>pickTab(true);
@@ -816,13 +829,20 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       img.src=src;
     });
   }
+  function showCover(image){
+    const cover=$('cover');
+    if(cover.lastElementChild?.src===image.src)return;
+    const backdrop=image.cloneNode();
+    backdrop.className='ambientCover';backdrop.alt='';backdrop.setAttribute('aria-hidden','true');
+    cover.replaceChildren(backdrop,image);
+  }
   async function drawCover(level,token,demon){
     const sources=coverSources(level);
     for(const src of sources){
       const image=await loadCover(src);
       if(token!==bannerKey)return;
       if(image){
-        $('cover').replaceChildren(image);
+        showCover(image);
         $('hero').classList.add('loaded');
         return;
       }
@@ -831,7 +851,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(token!==bannerKey||!data)return;
     const fallback=await loadCover('https://thumbnails.demonlist.org/classic/'+data.id+'.webp');
     if(token!==bannerKey||!fallback)return;
-    $('cover').replaceChildren(fallback);
+    showCover(fallback);
     $('hero').classList.add('loaded');
   }
 
@@ -939,14 +959,21 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     },{rootMargin:'0px 0px -5% 0px'});
     observer.observe(results);
   }
-  function poll(){presence();if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
+  let lastDate=playerDate();
+  function poll(){presence();if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(!document.hidden&&lastDate!==playerDate()){lastDate=playerDate();render()}if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
   const artwork=$('floaters');
   const allowDrift=matchMedia('(min-width:1180px) and (min-height:540px) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
+  let artFrame=0,artX=0,artY=0;
   function moveArtwork(x,y){
+    artX=x;artY=y;
+    if(artFrame)return;
+    artFrame=requestAnimationFrame(()=>{
+    artFrame=0;x=artX;y=artY;
     artwork.style.setProperty('--dx',x+'px');
     artwork.style.setProperty('--dy',y+'px');
+    });
   }
   window.addEventListener('pointermove',e=>{
     if(allowDrift.matches)moveArtwork((e.clientX/innerWidth-.5)*12,(e.clientY/innerHeight-.5)*14);

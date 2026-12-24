@@ -169,7 +169,7 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 @media(prefers-reduced-motion:no-preference){
 #results.waiting{opacity:0;transform:translateY(18px)}
 @keyframes rise{from{opacity:0;transform:translateY(7px)}}
-#cover img,[role=tabpanel],details[open] .detail{animation:rise .28s ease-out}
+#cover img:not(.ambientCover),details[open] .detail{animation:rise .28s ease-out}
 }
 @media(max-width:600px){nav{gap:6px}nav .picker{padding:7px 8px;gap:4px}#refresh{padding:6px}.by{display:none}#title{font-size:clamp(31px,9vw,44px)}}
 
@@ -406,3 +406,30 @@ summary.row{padding-block:10px}
 .milestone b{color:#e3d5ff}.milestone time{font-size:13px;color:var(--muted)}
 .milestone small{font-size:14px;color:var(--ink)}
 @media(max-width:720px){.milestone{grid-template-columns:1fr auto}.milestone small{grid-column:1/-1}#presence{font-size:12px}}
+
+#cover .ambientCover{display:none}
+@media(max-aspect-ratio: 1/1){
+  #hero,#hero.loaded{min-height:clamp(420px,78svh,calc(62vw + 310px));padding:calc(56.25vw + 46px) 0 94px}
+  #cover .ambientCover{display:block;position:absolute;inset:0;filter:blur(19px) brightness(.42);transform:scale(1.14)}
+  #cover img:not(.ambientCover){position:absolute;top:3%;height:56.25vw;object-fit:contain;object-position:center;mask-image:linear-gradient(transparent,#000 9% 91%,transparent)}
+  #cover:after{background:linear-gradient(transparent 27%,#10101445 59%,var(--bg))}
+  #title{font-size:clamp(29px,8vw,48px);text-wrap:balance}
+  #rank:not([hidden]){margin-bottom:10px}
+  #hero .caption{width:100%}
+}
+#tabs button{position:relative}
+#tabs [aria-selected=true]{border-color:transparent}
+#tabs [aria-selected=true]::after{content:"";position:absolute;inset:auto 0 -2px;height:2px;background:var(--violet);border-radius:8px;transform-origin:left}
+:focus-visible{outline:2px solid var(--violet);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  [role=tabpanel]:not([hidden]),#runSearch[open],#milestones:not([hidden]),.ends:not([hidden]),#foundRuns:not([hidden]){animation:panelIn .24s cubic-bezier(.2,.75,.2,1)}
+  #hero .caption{animation:panelIn .42s ease-out}
+  .segment i{transform-origin:left;animation:stretchProgress .46s cubic-bezier(.2,.75,.2,1)}
+  #refresh svg{transition:transform .35s ease}
+  #refresh:hover svg{transform:rotate(70deg)}
+  .levelCard{transition:transform .22s ease,border-color .22s ease}
+  .levelCard:hover{border-color:#b796ed80}
+  .levelCard:active{transform:scale(.99)}
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
