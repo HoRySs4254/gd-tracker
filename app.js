@@ -214,7 +214,18 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       const url='https://raw.githubusercontent.com/HoRySs4254/gd-tracker/refs/heads/stats/public.json?v='+stamp;
       const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw Error('GitHub '+response.status);
-      const data=await response.json();
+      let data=await response.json();
+      if(force||data.levels?.some(l=>!Array.isArray(l.totals?.flagged))){
+        try{
+          const latest=await fetch('https://api.github.com/repos/HoRySs4254/gd-tracker/contents/public.json?ref=stats',{
+            headers:{Accept:'application/vnd.github.raw+json'},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(6000)
+          });
+          if(latest.ok){
+            const newer=await latest.json();
+            if(newer.format===2&&Array.isArray(newer.levels)&&newer.sentAt>=data.sentAt)data=newer;
+          }
+        }catch{/* The regular feed is still usable if GitHub API requests are limited. */}
+      }
       if(data.format!==2||!Array.isArray(data.levels))throw Error('Формат данных');
       if(!state.snapshot||data.sentAt>state.snapshot.sentAt||(force&&data.sentAt===state.snapshot.sentAt)){
         applySnapshot(data,{hasData:true,levels:data.levels.length,receivedAt:data.sentAt});
