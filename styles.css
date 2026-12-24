@@ -259,9 +259,9 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 }
 @media(prefers-reduced-motion:reduce){#floaters,.orbit{transition:none}}
 
-#playtime{padding:0;text-align:left;width:100%;line-height:inherit}
-#playtime:hover{background:none;color:var(--violet)}
-#playtime small:last-child,#timeLevel{color:var(--violet)}
+:is(#playtime,#recordButton){padding:0;text-align:left;width:100%;line-height:inherit}
+:is(#playtime,#recordButton):hover{background:none;color:var(--violet)}
+:is(#playtime,#recordButton) small:last-child,#timeLevel{color:var(--violet)}
 #timeDialog{width:min(610px,95vw);padding:24px;color:var(--ink);font-variant-numeric:tabular-nums}
 #timeDialog h2{margin-top:3px}
 #timeDialog button{font-size:23px;padding:2px 10px;color:var(--muted)}
@@ -290,3 +290,14 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 .heatFoot{margin-top:15px}
 .heatFoot i{width:80px;height:7px;border-radius:4px;background:linear-gradient(90deg,#1e1d25,#552ea6,#bd9cfe)}
 @media(max-width:780px){.heatGrid{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.heatGrid button{height:31px;font-size:12px}.heatInfo>div{gap:5px}.heatInfo button{padding:5px}.heatInfo button span{margin-left:1px}.heatFoot small{font-size:12px}}
+
+#recordDialog{width:min(560px,95vw);max-height:80svh;color:var(--ink)}
+#recordLevel{color:var(--violet)}
+#recordDialog button{font-size:23px;padding:2px 10px;color:var(--muted)}
+#recordRows>div{display:grid;grid-template-columns:115px 1fr;align-items:baseline;padding:13px 0;border-top:1px solid var(--line)}
+#recordRows>div>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#recordRows i{font-style:normal;color:var(--muted)}
+#recordRows span{font-weight:600}
+#recordRows>div:first-child span:last-child{background:#c9aeff;color:#160f22;border-radius:6px;padding:2px 7px}
+@media(max-width:540px){#recordDialog{padding:18px}#recordRows>div{grid-template-columns:1fr;gap:5px}#recordHeading{font-size:18px}}
+@media(prefers-reduced-motion:no-preference){#recordDialog[open]{animation:rise .2s ease-out}}

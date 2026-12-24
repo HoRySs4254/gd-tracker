@@ -331,12 +331,25 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('timeTotal').innerHTML=row('Всего',t.playtimeNs,t.deadNs,t.pausedNs);
     if(!$('timeDialog').open)$('timeDialog').showModal();
   }
-  $('timeDialog').onclick=e=>{
+  function recordHistory(level){
+    const groups=new Map();
+    for(const entry of level.totals.records){
+      if(!groups.has(entry.day))groups.set(entry.day,[]);
+      groups.get(entry.day).push(entry.percent);
+    }
+    $('recordLevel').textContent=level.name;
+    $('recordRows').innerHTML=Array.from(groups).reverse().map(([day,values])=>
+      '<div><small>'+(day?esc(formatDayShort(day)):'Без даты')+'</small><div>'+
+      values.map(v=>'<span>'+Number(v)+'%</span>').join('<i aria-hidden="true">→</i>')+'</div></div>'
+    ).join('')||'<small>Пока нет рекордов с нуля.</small>';
+    if(!$('recordDialog').open)$('recordDialog').showModal();
+  }
+  $('recordDialog').onclick=$('timeDialog').onclick=e=>{
     if(e.target!==e.currentTarget)return;
     const b=e.currentTarget.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.currentTarget.close();
   };
-  window.addEventListener('hashchange',()=>$('timeDialog').close());
+  window.addEventListener('hashchange',()=>{$('timeDialog').close();$('recordDialog').close()});
   const heatSelection=new Map();
   function drawDeaths(level){
     const values=level.totals.deathMap;
@@ -403,11 +416,13 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
     const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+(t.versions?.length?'<div><button id="playtime" aria-haspopup="dialog"><small>Плейтайм</small><strong>'+formatSpan(t.playtimeNs)+'</strong><small>По версиям ↗</small></button></div>':stat('Плейтайм',formatSpan(t.playtimeNs),'Включая время после смерти'))+
       stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
-      stat('Рекорд с 0%',pct(t.bestFromZeroUnits))+
+      (t.records?'<div><button id="recordButton" aria-haspopup="dialog"><small>Рекорд с 0%</small><strong>'+pct(t.bestFromZeroUnits)+'</strong><small>История рекордов ↗</small></button></div>':stat('Рекорд с 0%',pct(t.bestFromZeroUnits)))+
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
     drawDeaths(level);
+    if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
+    if($('recordDialog').open&&t.records)recordHistory(level);
     if($('playtime'))$('playtime').onclick=()=>timeBreakdown(level);
     if($('timeDialog').open&&t.versions?.length)timeBreakdown(level);
   }
