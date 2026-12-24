@@ -215,7 +215,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw Error('GitHub '+response.status);
       let data=await response.json();
-      if(force||data.levels?.some(l=>!Array.isArray(l.totals?.flagged))){
+      if(force||data.levels?.some(l=>!Array.isArray(l.totals?.noclip))){
         try{
           const latest=await fetch('https://api.github.com/repos/HoRySs4254/gd-tracker/contents/public.json?ref=stats',{
             headers:{Accept:'application/vnd.github.raw+json'},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(6000)
@@ -269,7 +269,11 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
   function training(rows){
     if(!rows?.length)return '';
-    return '<section class="training"><h3>Noclip / Speedhack</h3><div class="topRuns">'+runLines(rows)+'</div><small>Death Tracker пометил эти раны флагом cheated. Режим не указан.</small></section>';
+    const results=rows.map(({start,end,deaths,accuracy,count})=>
+      '<div class="noclipLine">'+runLines([[start,end,count]])+
+      '<span>'+quantity(deaths,'смерть','смерти','смертей')+'</span><span>Accuracy <b>'+
+      new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(accuracy)+'%</b></span></div>').join('');
+    return '<section class="training"><h3>Noclip</h3><div class="topRuns">'+results+'</div></section>';
   }
   function drawDay(d){
     const date=parseDayKey(d.dayKey),r=d.bestRow;
@@ -282,8 +286,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const d=active.days.get(el.dataset.day);
     const box=el.querySelector('.detail');
     box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · Из плейтайма после смерти '+formatSpan(d.deadNs)+'</p>';
-    box.innerHTML+=training(d.flagged);
-    if(!d.rows.length){if(d.flagged?.length)return;box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
+    box.innerHTML+=training(d.noclip);
+    if(!d.rows.length){if(d.noclip?.length)return;box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
     box.innerHTML+='<div class="line"><b>Раны по позициям</b><div class="space"></div><select aria-label="Порядок ранов"><option value="progress">По прогрессу</option><option value="start">По старту</option><option value="end">По финишу</option></select></div><div class="items"></div>';
     const sel=box.querySelector('select');
     sel.value=state.sortBy;
@@ -442,7 +446,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
-    $('overall').insertAdjacentHTML('beforeend',training(t.flagged));
+    $('overall').insertAdjacentHTML('beforeend',training(t.noclip));
     drawDeaths(level);
     if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
     if($('recordDialog').open&&t.records)recordHistory(level);
@@ -749,7 +753,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('count').textContent=days.length;
     $('order').textContent=ascending?'Сначала старые ↑':'Сначала новые ↓';
     if(ascending)days.reverse();
-    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Топ-3 рана</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм был меньше 30 минут.':'Пока нет записей')+'</p>';
+    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Лучшие раны за день</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм был меньше 30 минут.':'Пока нет записей')+'</p>';
     $('more').hidden=showShort||days.length<=limit;
     $('history').querySelectorAll('details').forEach(el=>{
       if(el.open)details(el);

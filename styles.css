@@ -316,3 +316,8 @@ summary.row{padding-block:10px}
 .result .rail{min-width:20px}
 @media(max-width:800px){.topRuns .run{font-size:13px}.topRuns .run>span:first-child{min-width:0}.training .run>span:first-child{min-width:115px}}
 @media(max-width:600px){.topRuns .run{font-size:12px}.training{padding:12px}.training small{font-size:12px}.topRuns .run>span:first-child{white-space:nowrap}.training .run>span:first-child{min-width:105px}summary.row{padding-block:9px}}
+
+.noclipLine{display:grid;grid-template-columns:1fr minmax(100px,auto) minmax(140px,auto);align-items:center;gap:14px;font-size:14px}
+.noclipLine>span:not(.run){text-align:right;color:#c1bcca}
+.noclipLine b{color:#d7c2ff}
+@media(max-width:680px){.noclipLine{grid-template-columns:1fr 1fr;gap:5px;font-size:12px;padding:4px 0}.noclipLine .run{grid-column:1/-1}.noclipLine>span:nth-child(2){text-align:left}.head.row{height:auto;min-height:44px}}
