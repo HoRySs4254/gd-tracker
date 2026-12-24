@@ -383,7 +383,7 @@ summary.row{padding-block:10px}
 .searched::after{right:-1px}
 
 #author{display:flex;align-items:center;gap:8px;border-left:1px solid var(--line);padding-left:12px;color:var(--violet);font-weight:600}
-#author img{width:28px;height:28px;object-fit:contain;transform:rotate(-9deg)}
+#author img{width:42px;height:40px;object-fit:contain}
 #presence{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted);margin:7px 0}
 #presence:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 #presence.online{color:#86e6be}
