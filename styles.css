@@ -391,8 +391,10 @@ summary.row{padding-block:10px}
 .streak[data-heat="1"]{--flame:#9681b5;--size:1}
 .streak[data-heat="2"]{--flame:#bb91ff;--size:1.08;--halo:2px}
 .streak[data-heat="3"]{--flame:#ef67ea;--size:1.16;--halo:3px}
-.streak[data-heat="4"]{--flame:#82bcff;--size:1.23;--halo:4px}
-.streak[data-heat="5"]{--flame:#44f4de;--size:1.32;--halo:6px}
+.streak[data-heat="4"]{--flame:#bc65ff;--size:1.20;--halo:3.5px}
+.streak[data-heat="5"]{--flame:#9992ff;--size:1.24;--halo:4px}
+.streak[data-heat="6"]{--flame:#82bcff;--size:1.28;--halo:5px}
+.streak[data-heat="7"]{--flame:#44f4de;--size:1.32;--halo:6px}
 .streak svg{fill:var(--flame);width:calc(1.16em * var(--size));filter:drop-shadow(0 0 var(--halo) var(--flame))}
 .streak .core{fill:color-mix(in srgb,var(--flame) 30%,white);opacity:.88}
 .streak[data-heat="1"] .core{opacity:.42}

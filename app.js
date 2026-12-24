@@ -696,7 +696,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const series=streaks([...map].map(([dayKey,playtimeNs])=>({dayKey,playtimeNs})),playerDate());
     const flame=$('consecutive').closest('.streak');
     flame.title='Больше '+minutes()+' мин за день суммарно по опубликованным уровням';
-    flame.dataset.heat=[1,3,7,14,30].filter(n=>series.current>=n).length;
+    flame.dataset.heat=[1,3,7,10,14,21,30].filter(n=>series.current>=n).length;
     $('consecutive').textContent=dayCount(series.current)+' подряд';
     $('bestSeries').textContent='Лучшая серия · '+dayCount(series.best);
     if(profile.url){$('profile').href=profile.url;$('profile').hidden=false}
