@@ -332,7 +332,21 @@ summary.row{padding-block:10px}
 .pbDay summary:hover{background-color:#252127}
 .pbDay .zero,.pbDay .date,.pbTag{color:var(--gold)}
 .pbTag{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:550;margin-top:3px;white-space:nowrap}
-.rail.improved i{background:linear-gradient(90deg,#bd9254,#ffdf94)}
+.rail.improved{overflow:visible}
+.rail.improved i{
+  position:relative;
+  background:linear-gradient(90deg,#ab80ff,#e6d3ff);
+  box-shadow:0 0 4px #d1adffcc,0 0 10px #995aff99;
+}
+#foundRuns .rail.improved i{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  .rail.improved i::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    box-shadow:0 0 7px #cba4ff,0 0 15px #9b55ffab;
+    animation:recordGlow 2.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes recordGlow{from{opacity:.08}to{opacity:.85}}
 #victory{display:inline-flex;position:relative;align-items:center;gap:6px;vertical-align:top;margin:0 0 14px 8px;padding:4px 10px;color:var(--gold);background:#201708eb;border:1px solid #ffdc9045;border-radius:8px;font-size:13px;font-weight:600}
 #victory i{position:absolute;left:48%;top:30%;width:4px;height:7px;opacity:0;background:#ffe0a2;border-radius:1px;pointer-events:none}
 #victory i:nth-child(odd){background:#c9a0ff;width:5px;height:5px}
