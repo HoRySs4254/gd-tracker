@@ -236,9 +236,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       }
       if(data.format!==2||!Array.isArray(data.levels))throw Error('Формат данных');
       if(!state.snapshot||data.sentAt>state.snapshot.sentAt||(force&&data.sentAt===state.snapshot.sentAt)){
-        const content=({sentAt,presence,...rest})=>JSON.stringify(rest);
+        const content=({sentAt,...rest})=>JSON.stringify(rest);
         if(state.snapshot&&content(data)===content(state.snapshot)){
-          state.snapshot=data;state.receivedAt=data.sentAt;presence();
+          state.snapshot=data;state.receivedAt=data.sentAt;
         }else{
           applySnapshot(data,{hasData:true,levels:data.levels.length,receivedAt:data.sentAt});
           changed=true;
@@ -345,14 +345,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
 
   const minutes=()=>state.snapshot?.dayMinutes??30;
   const countsDay=d=>d.playtimeNs>minutes()*60e9;
-  function presence(){
-    const p=state.snapshot?.presence,el=$('presence');
-    const online=p&&Date.now()/1000-p.at<300;
-    const level=online&&state.analysis.get(p.level);
-    el.classList.toggle('online',!!online);
-    el.textContent=!state.snapshot?'Нет данных':online?'В GD'+(level?' · '+level.name:''):'Не в сети';
-    el.title=p?'Последний сигнал · '+formatDateTime(p.at):'Нет свежего сигнала';
-  }
   function streaks(days,today){
     const dates=days.filter(countsDay).map(d=>d.dayKey).sort();
     let last=null,length=0,best=0;
@@ -943,7 +935,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const target=id?list.find(l=>encodeURIComponent(l.key)===id):state.analysis.get(current)||list[0];
     const home=!target||!['days','level'].includes(page);
     $('author').hidden=!home;
-    presence();
+    
     $('home').hidden=!home;
     $('picker').hidden=$('backHome').hidden=$('view').hidden=home;
     $('status').hidden=true;
@@ -1001,7 +993,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     observer.observe(results);
   }
   let lastDate=playerDate();
-  function poll(){presence();if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(!document.hidden&&lastDate!==playerDate()){lastDate=playerDate();render()}if(state.autoRefresh&&!document.hidden)refresh(false)}
+  function poll(){if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(!document.hidden&&lastDate!==playerDate()){lastDate=playerDate();render()}if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
   const sparks=document.createElement('div');
