@@ -340,13 +340,59 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   const personal={name:'Auditory Breaker',id:1867,placement:760};
   const fallbackTop=['Yatagarasu','Sonic Wave','Quantum Processing','Black Blizzard','Auditory Breaker'];
   let top=fallbackTop.map(name=>({name})),lastTop=0,loadingTop=false;
+  const showcases=new Map(Object.entries({
+    'plasma pulse finale':'7mziQwK1C4g','bloodlust':'pZlRHWuVDn4','arctic lights':'i96VZt3KnBo',
+    'yatagarasu':'vKXBWa2o3Dw','sonic wave':'ovuzGG96P20','quantum processing':'QlDrDWHqVso',
+    'black blizzard':'dApO4cKABN8','auditory breaker':'ohWu3rVLO64','erebus':'obo7J1tL-dk',
+    'astral divinity':'O-rZb7m4oPw','bloodbath':'VV0IccFXb0Q','athanatos':'RSF3w3QKQkc'
+  }));
+  const goalIds=new Map([['plasma pulse finale',38655495],['bloodlust',42584142],['arctic lights',52919433]]);
+  const norm=name=>name.trim().toLowerCase();
+  const goalCache=new Map();
+  async function goalInfo(key,level){
+    const id=level?.gdId||goalIds.get(key);
+    if(id)return getDemon(id);
+    const cached=goalCache.get(key);
+    if(cached&&Date.now()-cached.time<1800000)return cached.level;
+    try{
+      const response=await fetch('https://api.demonlist.org/level/classic/list?search='+encodeURIComponent(key),
+        {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)});
+      if(!response.ok)return;
+      const matches=(await response.json()).data.levels.filter(l=>norm(l.name)===key);
+      if(matches.length!==1)return;
+      goalCache.set(key,{time:Date.now(),level:matches[0]});
+      return matches[0];
+    }catch{return cached?.level}
+  }
+  function placeLink(li,n){
+    if(!Number.isSafeInteger(n)||n<1)return;
+    const rank=document.createElement('a');
+    rank.className='place';rank.title='Global Demonlist';rank.target='_blank';rank.rel='noopener noreferrer';
+    rank.href='https://demonlist.org/classic/'+n;
+    rank.textContent='#'+n;li.append(rank);
+  }
+  function planRow(parent,name,placement){
+    const key=norm(name);
+    const level=[...state.analysis.values()].find(l=>norm(l.name)===key);
+    const manual=state.snapshot?.homeVideos?.[key];
+    const linked=level&&coverSources({showcase:level.showcase})[0]?.split('/')[4];
+    const id=(typeof manual==='string'&&/^[\w-]{11}$/.test(manual)&&manual)||linked||showcases.get(key);
+    const li=document.createElement('li');
+    const label=document.createElement(id?'a':'span');
+    label.textContent=name;label.className='planName';
+    li.append(label);parent.append(li);
+    if(id){
+      label.href='https://www.youtube.com/watch?v='+id;
+      label.title='Смотреть шоукейс · '+name;
+      label.target='_blank';label.rel='noopener noreferrer';
+      cardCover(li,{showcase:label.href});
+    }
+    if(parent.id==='goals')goalInfo(key,level).then(info=>{if(li.isConnected)placeLink(li,info?.placement)});
+    else placeLink(li,placement);
+  }
   function paintTop(){
-    $('hardest').innerHTML=top.map(({name,placement,video_url})=>{
-      const video=typeof video_url==='string'&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(video_url);
-      const title=video?'<a target="_blank" rel="noopener noreferrer" href="'+esc(video_url)+'">'+esc(name)+'</a>':esc(name);
-      const rank=Number.isSafeInteger(placement)?'<a class="place" title="Global Demonlist" target="_blank" rel="noopener noreferrer" href="https://demonlist.org/classic/'+placement+'">#'+placement+'</a>':'';
-      return '<li>'+title+rank+'</li>';
-    }).join('');
+    const parent=$('hardest');parent.replaceChildren();
+    for(const entry of top)planRow(parent,entry.name,entry.placement);
   }
   async function updateTop(force=false){
     if(loadingTop||(!force&&Date.now()-lastTop<900000))return;
@@ -383,12 +429,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('consecutive').textContent=dayCount(series.current)+' подряд';
     $('bestSeries').textContent='Лучшая серия · '+dayCount(series.best);
     if(profile.url){$('profile').href=profile.url;$('profile').hidden=false}
-    const lookup=name=>list.find(x=>x.name.toLowerCase()===name.toLowerCase());
     const goals=Array.isArray(state.snapshot?.goals)?state.snapshot.goals:profile.goals;
-    $('goals').innerHTML=goals.map(name=>{
-      const level=lookup(name);
-      return '<li>'+(level?'<a href="'+linkTo(level)+'">'+esc(name)+'</a>':esc(name))+'</li>';
-    }).join('')||'<li class="blank">Список пока пуст</li>';
+    $('goals').replaceChildren();
+    for(const name of goals)planRow($('goals'),name);
+    if(!goals.length)$('goals').innerHTML='<li class="blank">Список пока пуст</li>';
     paintTop();updateTop();
     $('playing').setAttribute('aria-pressed',String(!completed));
     $('finished').setAttribute('aria-pressed',String(completed));
@@ -620,7 +664,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     },{rootMargin:'0px 0px -5% 0px'});
     observer.observe(results);
   }
-  function poll(){if(!active&&!document.hidden)updateTop();if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
+  function poll(){if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
   refresh(false);

@@ -217,8 +217,19 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 @media(max-width:640px){.plans,#cards{grid-template-columns:1fr;gap:20px}.intro{gap:6px}.streak strong{font-size:17px;gap:4px}.intro h1{font-size:36px}.streak small,#profile{font-size:12px}.plans{padding-bottom:15px}.levelCard{min-height:138px}#backHome{padding:0;border:0;font-size:12px}.brand{gap:5px}.brand img{width:24px;height:24px}nav{gap:7px}}
 @media(max-width:390px){nav:has(#backHome:not([hidden])) .brand b{display:none}.intro{flex-wrap:wrap}}
 
-#hardest a:not(.place){color:inherit}
-#hardest .place{margin-left:auto;font-size:13px;color:var(--muted)}
-#hardest a:hover,#goals a:hover{color:var(--violet);text-decoration:underline;text-underline-offset:4px}
-#goals li{font-size:17px}
+
 #cards .blank{grid-column:1/-1}
+.plans{gap:4%}
+.plans ol{display:grid;gap:8px}
+.plans li:not(.blank){position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:#211e2c;border:1px solid #ffffff15;min-height:54px;padding:0 15px;gap:12px;color:#fff;text-shadow:0 1px 5px #080611}
+#goals li:not(.blank){min-height:96px;font-size:18px}
+.plans li img,.plans li:not(.blank):after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-2}
+.plans li:not(.blank):after{content:"";z-index:-1;background:linear-gradient(90deg,#0e0b19eb 0%,#110e1bd1 32%,#0f0b1852 76%,#100c1bc2)}
+.plans li:before{color:#e2d5ff;flex:none}
+.plans .planName{color:white;font-weight:600;letter-spacing:-.02em;line-height:1.2;padding:10px 0}
+.plans .planName[href]:after{content:"";position:absolute;inset:0}
+.plans .place{margin-left:auto;position:relative;color:#eee6ff;background:#130f20aa;border-radius:6px;padding:3px 7px;font-size:13px;font-weight:600}
+.plans .place:hover{color:white;background:#614499}
+.plans li:has(a):hover{border-color:#b9a2ff80}
+@media(prefers-reduced-motion:no-preference){.plans li img{transition:transform .35s ease}.plans li:hover img{transform:scale(1.05)}}
+@media(max-width:640px){.plans{gap:24px}#goals li:not(.blank){min-height:70px;font-size:16px}.plans li:not(.blank){padding:0 10px;gap:9px}}
