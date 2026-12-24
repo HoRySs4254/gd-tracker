@@ -564,7 +564,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const counted=Math.max(t.datedAttempts,t.attempts-(t.cheatedSkipped||0));
     const c=t.coverage||{steps:[],complete:false};
     const streak=streaks([...level.days.values()],playerDate());
-    const title=!t.coverage?'Расчёт ранов пока недоступен':c.complete?'Закрыто за '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
+    const title=!t.coverage?'Расчёт ранов пока недоступен':c.complete?'Закрыто в '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
     const covered=c.steps.at(-1)?.[1]||0;
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
