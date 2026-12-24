@@ -22,12 +22,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
   }
 
-    const range = String(readStorage(LS.range, 'all'));
-    if (range === 'all' || ['7', '30', '90'].includes(range)) state.dayRange = range;
     const sort = String(readStorage(LS.sort, 'progress'));
     if (['progress', 'end', 'start'].includes(sort)) state.sortBy = sort;
-    const auto = readStorage(LS.auto, true);
-    if (typeof auto === 'boolean') state.autoRefresh = auto;
 
   const nf = new Intl.NumberFormat('ru-RU');
 
@@ -251,18 +247,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('error').hidden=!state.error;
     $('error').textContent='Не удалось обновить статистику. Попробуйте ещё раз.';
   }
-  function chart(days){
-    const points=days.slice().reverse().filter(d=>d.dayFromZeroUnits>=0);
-    if(points.length<2)return '';
-    const values=points.map(d=>d.dayFromZeroUnits/UNITS);
-    const top=Math.max(...values),low=Math.min(...values);
-    const coords=values.map((n,i)=>[i*144/(values.length-1),46-39*(n-low)/Math.max(1,top-low)]);
-    const path='M'+coords.map(p=>p.join(',')).join(' L');
-    return '<svg viewBox="0 0 148 55" role="img" aria-label="Результаты с нуля по дням"><title>Лучшие результаты с нуля по дням</title><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#b38aff" stop-opacity=".32"/><stop offset="1" stop-color="#b38aff" stop-opacity="0"/></linearGradient></defs><path d="'+path+' V55 H0Z" fill="url(#fade)"/><path d="'+path+'" stroke="#b995ff" fill="none" stroke-width="2.4" stroke-linejoin="round"/><circle cx="144" cy="'+coords.at(-1)[1]+'" r="3.3" fill="#dcc4ff"/></svg>';
-  }
-  function metric(label,value,extra=''){
-    return '<div class="metric"><div><small>'+label+'</small><strong>'+value+'</strong></div>'+extra+'</div>';
-  }
   function drawDay(d){
     const date=parseDayKey(d.dayKey),r=d.bestRow;
     const label=date.getDate()+' '+MONTHS_SHORT[date.getMonth()]+(date.getFullYear()===new Date().getFullYear()?'':" ’"+String(date.getFullYear()).slice(-2));
@@ -341,7 +325,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
     const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
-    const stats=stat('Попытки',number(t.attempts),'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'За всё время')+
+    const stats=stat('Попытки',number(t.attempts),t.attempts>t.datedAttempts?number(t.attempts-t.datedAttempts)+' без даты':'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'За всё время')+
       stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
       stat('Рекорд с 0%',pct(t.bestFromZeroUnits))+
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
@@ -353,7 +337,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     full=value;
     $('daily').hidden=full;
     $('overall').hidden=!full;
-    $('period').hidden=full;
     $('dayTab').setAttribute('aria-selected',String(!full));
     $('levelTab').setAttribute('aria-selected',String(full));
     if(active&&full)overview(active);
@@ -495,6 +478,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     renderStatus();
     const list=[...state.analysis.values()];
     $('view').hidden=!list.length;
+    $('status').hidden=list.length>0;$('level').disabled=!list.length;
     if(!list.length){if(!state.error)$('status').textContent='Нет опубликованных уровней';return}
     active=state.analysis.get(current)||list[0];
     current=active.key;
@@ -503,9 +487,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     banner(active);
     const cutoff=state.dayRange==='all'?'':addDaysKey(dayKeyOfDate(new Date()),1-Number(state.dayRange));
     const days=[...active.days.values()].filter(d=>d.dayKey>=cutoff).sort((a,b)=>b.dayKey.localeCompare(a.dayKey));
-    const sum=k=>days.reduce((acc,d)=>acc+d[k],0);
-    const rec=days.reduce((a,d)=>Math.max(a,d.dayFromZeroUnits),-1);
-    $('metrics').innerHTML=metric('Попытки',number(sum('attempts')))+metric('Плейтайм',formatSpan(sum('playtimeNs')))+metric('Лучший с 0%',pct(rec),chart(days));
     $('count').textContent=days.length;
     $('order').textContent=ascending?'Сначала старые ↑':'Сначала новые ↓';
     if(ascending)days.reverse();
@@ -519,20 +500,23 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         else opened.delete(el.dataset.day);
       };
     });
-    const t=active.totals;
-    $('stats').textContent='Всего попыток '+number(t.attempts)+' · С датой '+number(t.datedAttempts)+' · Рекорд с 0% '+pct(t.bestFromZeroUnits);
+
   }
   function reset(){opened.clear();limit=12;render()}
-  $('level').onchange=e=>{current=e.target.value;writeStorage('gd.level',current);reset()};
-  $('period').value=state.dayRange;
-  $('period').onchange=e=>{state.dayRange=e.target.value;writeStorage(LS.range,state.dayRange);reset()};
+  $('level').onchange=e=>{current=e.target.value;writeStorage('gd.level',current);reset();window.scrollTo({top:0,behavior:motion()})};
   $('order').onclick=()=>{ascending=!ascending;reset()};
   $('more').onclick=()=>{limit+=12;render()};
-  $('settings').onclick=()=>$('dialog').showModal();
-  $('close').onclick=()=>$('dialog').close();
   $('refresh').onclick=()=>refresh(true);
-  $('auto').checked=state.autoRefresh;
-  $('auto').onchange=e=>{state.autoRefresh=e.target.checked;writeStorage(LS.auto,state.autoRefresh);if(state.autoRefresh)refresh(true)};
+  const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+  $('down').onclick=()=>$('results').scrollIntoView({behavior:motion()});
+  if('IntersectionObserver' in window && motion()==='smooth'){
+    const results=$('results');
+    results.classList.add('waiting');
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting){results.classList.remove('waiting');observer.disconnect()}
+    },{rootMargin:'0px 0px -5% 0px'});
+    observer.observe(results);
+  }
   function poll(){if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
