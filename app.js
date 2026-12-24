@@ -402,7 +402,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const a=parse('fromPct'),min=parse('toPct');
     const btn=$('matches'),list=$('foundRuns');
     const error=!rows?'Данные обновляются…':!(a>=0&&a<100&&min>=0&&min<=100)?'Введите проценты от 0 до 100':min<=a?'Финиш должен быть больше старта':'';
-    const hits=error?[]:rows.filter(([x,b])=>x<=a&&b>=min).sort((x,y)=>y[1]-x[1]||x[0]-y[0]);
+    const hits=error?[]:rows.filter(([x,b])=>x<=a&&b>=min).sort((x,y)=>x[0]-y[0]||y[1]-x[1]);
     const n=hits.reduce((s,r)=>s+r[2],0);
     btn.disabled=!n;
     btn.textContent=error||quantity(n,'ран','рана','ранов');
