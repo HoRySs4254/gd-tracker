@@ -269,10 +269,11 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('error').hidden=!state.error;
     $('error').textContent='Не удалось обновить статистику. Попробуйте ещё раз.';
   }
-  function rail(start,end,d){
+  function rail(start,end,d,interval){
     const previous=d?.improved.get(pct(start)+':'+pct(end));
     const mark=previous==null?'':' improved" title="Рекорд с '+pct(start)+' · раньше '+previous+'%';
-    return '<span class="rail'+mark+'" aria-hidden="true"><i style="margin-left:'+start/UNITS+'%;width:'+Math.max(0,(end-start)/UNITS)+'%"></i></span>';
+    const highlight=interval?'<span class="searched" style="left:'+interval[0]+'%;width:'+(interval[1]-interval[0])+'%"></span>':'';
+    return '<span class="rail'+mark+'" aria-hidden="true"><i style="margin-left:'+start/UNITS+'%;width:'+Math.max(0,(end-start)/UNITS)+'%"></i>'+highlight+'</span>';
   }
   function runLines(rows,d){
     return rows.map(([a,b,n])=>'<span class="run"><span>'+run(a,b,n)+'</span>'+rail(a,b,d)+'</span>').join('');
@@ -407,15 +408,15 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     btn.disabled=!n;
     btn.textContent=error||quantity(n,'ран','рана','ранов');
     btn.setAttribute('aria-expanded',String(!!n&&!list.hidden));
-    list.innerHTML=hits.map(([a,b,count])=>{
+    list.innerHTML=hits.map(([start,b,count])=>{
       let missing=count;
       const dates=[];
       if(!key)for(const d of [...active.days.values()].reverse()){
-        const num=d.runIndex?.find(([x,y])=>x===a&&y===b)?.[2];
+        const num=d.runIndex?.find(([x,y])=>x===start&&y===b)?.[2];
         if(num){dates.push(formatDayShort(d.dayKey)+copies(num));missing-=num}
       }
       if(!key&&missing>0)dates.push('Без даты'+copies(missing));
-      return '<div><div class="line">'+run(a*UNITS,b*UNITS,count)+rail(a*UNITS,b*UNITS,key?bucket:null)+'</div><small>'+dates.join(' · ')+'</small></div>';
+      return '<div><div class="line">'+run(start*UNITS,b*UNITS,count)+rail(start*UNITS,b*UNITS,key?bucket:null,[a,min])+'</div><small>'+dates.join(' · ')+'</small></div>';
     }).join('');
   }
   $('findRuns').onclick=()=>openSearch();

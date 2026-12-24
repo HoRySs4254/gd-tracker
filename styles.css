@@ -373,3 +373,9 @@ summary.row{padding-block:10px}
 #foundRuns small{color:var(--muted)}
 #foundRuns .rail{display:block}
 @media(max-width:600px){#findRuns span{display:none}.tabRow #tabs{gap:12px}.tabRow #tabs button{font-size:13px}.daySearch{font-size:12px;padding:5px}}
+
+#foundRuns .rail{position:relative;overflow:visible;height:6px;min-width:50px}
+#foundRuns .rail i{opacity:.63}
+.searched{position:absolute;top:0;height:100%;background:#f0e2ff;box-shadow:0 0 7px #c399ff70}
+.searched::before,.searched::after{content:"";position:absolute;top:-4px;width:2px;height:14px;background:white;border-radius:2px}
+.searched::before{left:-1px}.searched::after{right:-1px}
