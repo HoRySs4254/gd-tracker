@@ -318,6 +318,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   const dayCount=n=>quantity(n,'день','дня','дней');
   function overview(level){
     const t=level.totals, best=t.bestResult;
+    const counted=Math.max(t.datedAttempts,t.attempts-(t.cheatedSkipped||0));
     const c=t.coverage||{steps:[],complete:false};
     const streak=streaks([...level.days.values()],playerDate());
     const title=!t.coverage?'Расчёт ранов пока недоступен':c.complete?'Закрыто за '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
@@ -325,7 +326,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
     const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
-    const stats=stat('Попытки',number(t.attempts),t.attempts>t.datedAttempts?number(t.attempts-t.datedAttempts)+' без даты':'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'За всё время')+
+    const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'За всё время')+
       stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
       stat('Рекорд с 0%',pct(t.bestFromZeroUnits))+
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
@@ -441,6 +442,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const hero=$('hero'),rank=$('rank'),title=$('title');
     if(!same){
       hero.classList.remove('loaded');
+      $('cover').replaceChildren();
       rank.hidden=true;
       title.textContent=level.name;
       document.title=level.name+' · GD tracker';
