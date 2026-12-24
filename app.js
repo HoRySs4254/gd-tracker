@@ -1006,13 +1006,12 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   document.addEventListener('visibilitychange',poll);
   const sparks=document.createElement('div');
   sparks.className='sparks';sparks.setAttribute('aria-hidden','true');
-  for(let i=0;i<24;i++){
+  for(let i=0;i<54;i++){
     const dot=document.createElement('i');
-    dot.style.cssText='left:'+(i*37%99)+'%;top:'+(12+i*29%85)+'%;--size:'+(1+i%3)+'px;animation-duration:'+(8+i%9)+'s;animation-delay:-'+(i*7%13)+'s';
+    dot.style.cssText='left:'+(i*37%99)+'%;top:'+(4+i*29%96)+'%;--size:'+(1+i%3)+'px;animation-duration:'+(8+i%9)+'s;animation-delay:-'+(i*7%13)+'s';
     sparks.append(dot);
   }
-  $('hero').prepend(sparks);
-  if('IntersectionObserver' in window)new IntersectionObserver(([e])=>sparks.classList.toggle('idle',!e.isIntersecting)).observe($('hero'));
+  document.body.prepend(sparks);
   const artwork=$('floaters');
   const allowDrift=matchMedia('(min-width:1180px) and (min-height:540px) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
   let artFrame=0,artX=0,artY=0;
