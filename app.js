@@ -215,7 +215,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw Error('GitHub '+response.status);
       let data=await response.json();
-      if(force||data.levels?.some(l=>!Array.isArray(l.totals?.noclip))){
+      if(force){
         try{
           const latest=await fetch('https://api.github.com/repos/HoRySs4254/gd-tracker/contents/public.json?ref=stats',{
             headers:{Accept:'application/vnd.github.raw+json'},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(6000)
@@ -267,14 +267,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function runLines(rows){
     return rows.map(([a,b,n])=>'<span class="run"><span>'+run(a,b,n)+'</span>'+rail(a,b)+'</span>').join('');
   }
-  function training(rows){
-    if(!rows?.length)return '';
-    const results=rows.map(({start,end,deaths,accuracy,count})=>
-      '<div class="noclipLine">'+runLines([[start,end,count]])+
-      '<span>'+quantity(deaths,'смерть','смерти','смертей')+'</span><span>Accuracy <b>'+
-      new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(accuracy)+'%</b></span></div>').join('');
-    return '<section class="training"><h3>Noclip</h3><div class="topRuns">'+results+'</div></section>';
-  }
   function drawDay(d){
     const date=parseDayKey(d.dayKey),r=d.bestRow;
     const label=date.getDate()+' '+MONTHS_SHORT[date.getMonth()]+(date.getFullYear()===new Date().getFullYear()?'':" ’"+String(date.getFullYear()).slice(-2));
@@ -286,8 +278,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const d=active.days.get(el.dataset.day);
     const box=el.querySelector('.detail');
     box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · Из плейтайма после смерти '+formatSpan(d.deadNs)+'</p>';
-    box.innerHTML+=training(d.noclip);
-    if(!d.rows.length){if(d.noclip?.length)return;box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
+    if(!d.rows.length){box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
     box.innerHTML+='<div class="line"><b>Раны по позициям</b><div class="space"></div><select aria-label="Порядок ранов"><option value="progress">По прогрессу</option><option value="start">По старту</option><option value="end">По финишу</option></select></div><div class="items"></div>';
     const sel=box.querySelector('select');
     sel.value=state.sortBy;
@@ -446,7 +437,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
-    $('overall').insertAdjacentHTML('beforeend',training(t.noclip));
     drawDeaths(level);
     if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
     if($('recordDialog').open&&t.records)recordHistory(level);
