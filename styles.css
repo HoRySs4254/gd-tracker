@@ -284,12 +284,12 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 .heatInfo button:hover{background:#403055}
 .heatInfo button span{margin-left:5px;color:#c4bdce}
 .heatInfo output{color:#e1d3ff;font-size:15px;font-weight:600}
-.heatGrid{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:5px}
-.heatGrid button{border-radius:6px;padding:0;height:35px;font-size:13px;background:#1e1d25;color:#96919f}
-.heatGrid .lit{outline:2px solid #e6d9ff;outline-offset:1px}
+
+
+
 .heatFoot{margin-top:15px}
-.heatFoot i{width:80px;height:7px;border-radius:4px;background:linear-gradient(90deg,#1e1d25,#552ea6,#bd9cfe)}
-@media(max-width:780px){.heatGrid{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.heatGrid button{height:31px;font-size:12px}.heatInfo>div{gap:5px}.heatInfo button{padding:5px}.heatInfo button span{margin-left:1px}.heatFoot small{font-size:12px}}
+
+@media(max-width:780px){.heatInfo>div{gap:5px}.heatInfo button{padding:5px}.heatInfo button span{margin-left:1px}.heatFoot small{font-size:12px}}
 
 #recordDialog{width:min(560px,95vw);max-height:80svh;color:var(--ink)}
 #recordLevel{color:var(--violet)}
@@ -313,3 +313,16 @@ summary.row{padding-block:10px}
 
 
 @media(max-width:680px){.head.row{height:auto;min-height:44px}}
+
+.plot{position:relative;margin:30px 16px 38px 44px;height:clamp(170px,25vh,260px);font-size:12px;color:var(--muted)}
+.ticks,.bars{position:absolute;inset:0}
+.ticks span{position:absolute;width:100%;border-bottom:1px solid #ffffff14}
+.ticks i{position:absolute;right:calc(100% + 10px);transform:translateY(-50%);font-style:normal;white-space:nowrap}
+.bars{display:flex;cursor:crosshair;touch-action:pan-y}
+.bars>span{display:flex;align-items:end;justify-content:center;flex:1}
+.bars i{width:76%;max-width:28px;background:linear-gradient(#c9a6ff,#8563d6);border-radius:4px 4px 0 0}
+.bars .lit{background:#c297ff20}
+.bars .lit i{background:#edddff;box-shadow:0 0 12px #a77eff50}
+.axis span{position:absolute;top:calc(100% + 7px);transform:translateX(-50%)}
+.heatFoot select{background:#22202a;padding:6px 10px;font-size:13px}
+@media(max-width:600px){.plot{margin-left:34px;font-size:11px}.axis span:nth-child(even){display:none}.bars i{border-radius:2px 2px 0 0}}

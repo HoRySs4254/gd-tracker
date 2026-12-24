@@ -381,45 +381,60 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const highest=values.indexOf(peak);
     const top=values.map((n,i)=>({n,i})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,3);
     const points=top.map(({i,n})=>'<button data-p="'+i+'">'+i+'% <span>'+number(n)+'</span></button>').join('');
-    section.innerHTML+='<div class="heatInfo"><div>Чаще всего '+points+'</div><output></output></div><div class="heatGrid" role="group" aria-label="Проценты уровня. Стрелки переключают ячейки"></div><div class="heatFoot"><small>Проценты округлены · Без ранов со StartPos</small><small>Реже <i></i> Чаще</small></div>';
-    const grid=section.querySelector('.heatGrid'),out=section.querySelector('output');
+    section.innerHTML+='<div class="heatInfo"><div>Чаще всего '+points+'</div><output></output></div>'+
+      '<div class="plot"><div class="ticks" aria-hidden="true"></div><div class="bars" role="slider" aria-label="Процент уровня" tabindex="0"></div><div class="axis" aria-hidden="true"></div></div>'+
+      '<div class="heatFoot"><small>Проценты округлены · Без ранов со StartPos</small><select aria-label="Участок уровня"><option value="-1">Весь уровень</option>'+
+      [0,20,40,60,80].map(i=>'<option value="'+i+'">'+i+'–'+(i+19)+'%</option>').join('')+'</select></div>';
+    const grid=section.querySelector('.bars'),out=section.querySelector('output'),range=section.querySelector('select');
     const share=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1,style:'percent'});
     const describe=i=>i+'% · '+deaths(values[i])+' · '+(values[i]&&values[i]/total<.0005?'менее 0,1%':share.format(values[i]/total));
-    let selected=heatSelection.get(level.key)??highest,prev;
+    const saved=heatSelection.get(level.key);
+    range.value=String(saved?.range??-1);
+    let first,last,selected;
     function show(i){
-      if(prev!==undefined)grid.children[prev].classList.remove('lit');
-      grid.children[i].classList.add('lit');
-      out.textContent=describe(i);prev=i;
+      if(i<first||i>last)return;
+      grid.querySelector('.lit')?.classList.remove('lit');
+      grid.children[i-first].classList.add('lit');
+      out.textContent=describe(i);
+      grid.setAttribute('aria-valuenow',i);
+      grid.setAttribute('aria-valuetext',out.textContent);
     }
     function select(i){
-      grid.children[selected].tabIndex=-1;
       selected=i;
-      heatSelection.set(level.key,i);
-      grid.children[i].tabIndex=0;
+      heatSelection.set(level.key,{i,range:+range.value});
       show(i);
     }
-    for(const [i,n] of values.entries()){
-      const cell=document.createElement('button');
-      cell.textContent=i;cell.tabIndex=-1;
-      cell.setAttribute('aria-label',describe(i));
-      if(n){
-        const power=Math.log1p(n)/Math.log1p(peak);
-        cell.style.background='hsl(262 65% '+(23+56*power)+'%)';
-        cell.style.color=power>.68?'#100c1e':'#f6efff';
-      }
-      cell.onpointerenter=()=>show(i);
-      cell.onfocus=cell.onclick=()=>select(i);
-      cell.onkeydown=e=>{
-        const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-        const delta={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:-i,End:99-i}[e.key];
-        if(delta==null)return;
-        e.preventDefault();grid.children[Math.min(99,Math.max(0,i+delta))].focus();
-      };
-      grid.append(cell);
+    function plot(initial){
+      first=Math.max(0,+range.value);
+      last=+range.value<0?99:first+19;
+      const data=values.slice(first,last+1);
+      const max=Math.max(...data),magnitude=10**Math.floor(Math.log10(Math.max(1,max/4)));
+      const step=([1,1.5,2,2.5,3,4,5,6,8,10].map(n=>n*magnitude).find(n=>Number.isInteger(n)&&n*4>=max)||1);
+      const divisions=Math.max(1,Math.ceil(max/step)),ceiling=divisions*step;
+      section.querySelector('.ticks').innerHTML=Array.from({length:divisions+1},(_,n)=>'<span style="bottom:'+n/divisions*100+'%"><i>'+number(step*n)+'</i></span>').join('');
+      grid.setAttribute('aria-valuemin',first);grid.setAttribute('aria-valuemax',last);
+      grid.innerHTML=data.map(n=>'<span><i style="height:'+(n*100/ceiling)+'%;min-height:'+(n?1:0)+'px"></i></span>').join('');
+      section.querySelector('.axis').innerHTML=data.map((n,j)=>j%(data.length/10)===0||j===data.length-1?'<span style="left:'+((j+.5)*100/data.length)+'%">'+(j+first)+'%</span>':'').join('');
+      select(initial??(first+data.indexOf(max)));
     }
+    function point(e){
+      const b=grid.getBoundingClientRect();
+      return Math.min(last,Math.max(first,first+Math.floor((e.clientX-b.left)/b.width*(last-first+1))));
+    }
+    grid.onpointermove=e=>e.pointerType==='touch'?select(point(e)):show(point(e));
+    grid.onpointerdown=e=>select(point(e));
     grid.onpointerleave=()=>show(selected);
-    section.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>select(+b.dataset.p));
-    select(selected);
+    grid.onkeydown=e=>{
+      const delta={ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,ArrowUp:1,Home:first-selected,End:last-selected}[e.key];
+      if(delta==null)return;
+      e.preventDefault();select(Math.min(last,Math.max(first,selected+delta)));
+    };
+    range.onchange=()=>plot();
+    section.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.p;
+      if(i<first||i>last){range.value='-1';plot(i)}else select(i);
+    });
+    plot(saved?.i??highest);
   }
   function overview(level){
     const t=level.totals, best=t.bestResult;
