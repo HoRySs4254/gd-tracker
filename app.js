@@ -598,7 +598,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       $('historyToggle').setAttribute('aria-expanded',String(!list.hidden));
     };
     revealFacts(level,counted,streak);
-    drawDeaths(level);
+    // Death chart is hidden until the statistics layout is revisited.
     if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
     if($('recordDialog').open&&t.records)recordHistory(level);
     if($('playtime'))$('playtime').onclick=()=>timeBreakdown(level);
@@ -829,12 +829,50 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       img.src=src;
     });
   }
+  const colors=new Map();
+  async function accent(image,token){
+    let color=colors.get(image.src);
+    if(!color){
+      try{
+        const sample=new Image();
+        sample.crossOrigin='anonymous';sample.referrerPolicy='no-referrer';sample.src=image.src;
+        await sample.decode();
+        const canvas=document.createElement('canvas');
+        canvas.width=40;canvas.height=24;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(sample,0,0,40,24);
+        const pixels=ctx.getImageData(0,0,40,24).data;
+        const bins=Array(24).fill(0);
+        for(let i=0;i<pixels.length;i+=4){
+          const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+          const max=Math.max(r,g,b),delta=max-Math.min(r,g,b);
+          if(delta<22||max<52||pixels[i+3]<128)continue;
+          const h=max===r?(g-b)/delta:max===g?2+(b-r)/delta:4+(r-g)/delta;
+          const j=Math.round((h+6)*4)%24;
+          bins[j]+=delta*max;
+        }
+        const weights=bins.map((n,i)=>2*n+bins[(i+23)%24]+bins[(i+1)%24]);
+        const peak=Math.max(...weights);
+        if(peak)color='hsl('+weights.indexOf(peak)*15+' 83% 78%)';
+      }catch{/* Some image hosts allow display only. */}
+      color=color||'#c3a5ff';
+      colors.set(image.src,color);
+    }
+    if(token===bannerKey)$('view').style.setProperty('--violet',color);
+  }
   function showCover(image){
     const cover=$('cover');
-    if(cover.lastElementChild?.src===image.src)return;
-    const backdrop=image.cloneNode();
+    if(cover.lastElementChild?.lastElementChild?.src===image.src)return;
+    const frame=document.createElement('div'),backdrop=image.cloneNode();
+    frame.className='coverFrame';
     backdrop.className='ambientCover';backdrop.alt='';backdrop.setAttribute('aria-hidden','true');
-    cover.replaceChildren(backdrop,image);
+    frame.append(backdrop,image);
+    const old=[...cover.children];
+    cover.append(frame);
+    accent(image,bannerKey);
+    if(calm.matches){old.forEach(el=>el.remove());return}
+    const fade=frame.animate([{opacity:0},{opacity:1}],{duration:620,easing:'ease-in-out'});
+    fade.onfinish=()=>old.forEach(el=>el.remove());
   }
   async function drawCover(level,token,demon){
     const sources=coverSources(level);
@@ -848,9 +886,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       }
     }
     const data=await demon;
-    if(token!==bannerKey||!data)return;
-    const fallback=await loadCover('https://thumbnails.demonlist.org/classic/'+data.id+'.webp');
-    if(token!==bannerKey||!fallback)return;
+    if(token!==bannerKey)return;
+    const fallback=data&&await loadCover('https://thumbnails.demonlist.org/classic/'+data.id+'.webp');
+    if(token!==bannerKey)return;
+    if(!fallback){$('cover').replaceChildren();$('view').style.removeProperty('--violet');return}
     showCover(fallback);
     $('hero').classList.add('loaded');
   }
@@ -863,7 +902,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const hero=$('hero'),rank=$('rank'),title=$('title');
     if(!same){
       hero.classList.remove('loaded');
-      $('cover').replaceChildren();
+      if(!calm.matches)hero.querySelector('.caption').animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:400,easing:'ease-out'});
       rank.hidden=true;
       title.textContent=level.name;
       document.title=level.name+' · GD tracker';
@@ -909,6 +948,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('picker').hidden=$('backHome').hidden=$('view').hidden=home;
     $('status').hidden=true;
     if(home){
+      $('cover').replaceChildren();$('view').style.removeProperty('--violet');
       active=null;bannerKey='';showHome(list);return;
     }
     active=target;
@@ -917,6 +957,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     writeStorage('gd.level',current);
     switchTab(page==='level');
     $('level').replaceChildren(...list.map(l=>new Option(l.name,l.key,false,l===active)));
+    $('view').classList.toggle('cleared',active.totals.bestFromZeroUnits>=100*UNITS);
     showCompletion(active);
     banner(active);
     const allDays=[...active.days.values()];
@@ -963,6 +1004,15 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function poll(){presence();if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(!document.hidden&&lastDate!==playerDate()){lastDate=playerDate();render()}if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
+  const sparks=document.createElement('div');
+  sparks.className='sparks';sparks.setAttribute('aria-hidden','true');
+  for(let i=0;i<24;i++){
+    const dot=document.createElement('i');
+    dot.style.cssText='left:'+(i*37%99)+'%;top:'+(12+i*29%85)+'%;--size:'+(1+i%3)+'px;animation-duration:'+(8+i%9)+'s;animation-delay:-'+(i*7%13)+'s';
+    sparks.append(dot);
+  }
+  $('hero').prepend(sparks);
+  if('IntersectionObserver' in window)new IntersectionObserver(([e])=>sparks.classList.toggle('idle',!e.isIntersecting)).observe($('hero'));
   const artwork=$('floaters');
   const allowDrift=matchMedia('(min-width:1180px) and (min-height:540px) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
   let artFrame=0,artX=0,artY=0;

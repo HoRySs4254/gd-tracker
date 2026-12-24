@@ -169,7 +169,7 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 @media(prefers-reduced-motion:no-preference){
 #results.waiting{opacity:0;transform:translateY(18px)}
 @keyframes rise{from{opacity:0;transform:translateY(7px)}}
-#cover img:not(.ambientCover),details[open] .detail{animation:rise .28s ease-out}
+details[open] .detail{animation:rise .28s ease-out}
 }
 @media(max-width:600px){nav{gap:6px}nav .picker{padding:7px 8px;gap:4px}#refresh{padding:6px}.by{display:none}#title{font-size:clamp(31px,9vw,44px)}}
 
@@ -433,3 +433,28 @@ summary.row{padding-block:10px}
 }
 @keyframes panelIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.coverFrame{position:absolute;inset:0}
+#view{--tint:color-mix(in srgb,var(--violet) 16%,var(--surface))}
+#view #rank:not([hidden]){background:var(--violet);color:#17131e;transition:background .55s}
+#view #title a:hover{color:var(--violet)}
+#view .track{background:linear-gradient(112deg,var(--surface),var(--tint));border-color:color-mix(in srgb,var(--violet) 22%,var(--surface))}
+#view .track h2{color:color-mix(in srgb,var(--violet) 50%,white)}
+#view .segment i,#history .rail:not(.improved) i{background:linear-gradient(90deg,color-mix(in srgb,var(--violet) 68%,#291f38),var(--violet))}
+#view #shortDays[aria-expanded=true]{background:var(--tint)}
+.sparks{position:absolute;inset:0;pointer-events:none;overflow:hidden;display:none}
+@media(prefers-reduced-motion:no-preference){
+ .sparks{display:block}
+ .sparks i{position:absolute;width:var(--size);height:var(--size);border-radius:50%;background:var(--violet);box-shadow:0 0 6px currentColor;color:var(--violet);opacity:0;animation:ember 12s linear infinite}
+ .sparks.idle i{animation-play-state:paused}
+}
+@keyframes ember{0%{opacity:0;transform:translate(0,18px)}30%{opacity:.68}70%{opacity:.3}100%{opacity:0;transform:translate(18px,-95px)}}
+@media(max-width:650px){.sparks i:nth-child(even){display:none}}
+#view.cleared #hero:after{content:"";position:absolute;bottom:0;left:8%;width:84%;height:1px;background:linear-gradient(90deg,transparent,#f7cd78,transparent)}
+#view.cleared #victory{color:#241906;background:linear-gradient(120deg,#ffedb9,#f2c171);box-shadow:0 3px 20px #21160b70}
+#view.cleared .track{border-color:#e4b45c80;background:linear-gradient(115deg,#2c241b,var(--surface) 72%,var(--tint))}
+#view.cleared .track h2{color:#ffe0a2}
+#view.cleared .segment i{background:linear-gradient(90deg,#c99447,#ffe9ab)}
+#view.cleared .sparks i:nth-child(odd){background:#ffdf91;color:#ffdf91}
+.levelCard.won{box-shadow:inset 0 0 0 1px #ffdb8155}
+.levelCard.won:after{content:"✓ 100%";font-size:12px;border-radius:20px;padding:4px 10px;background:#20180cee}
