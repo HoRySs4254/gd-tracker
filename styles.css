@@ -172,3 +172,8 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 #cover img,[role=tabpanel],details[open] .detail{animation:rise .28s ease-out}
 }
 @media(max-width:600px){nav{gap:6px}nav .picker{padding:7px 8px;gap:4px}#refresh{padding:6px}.by{display:none}#title{font-size:clamp(31px,9vw,44px)}}
+
+#shortDays{color:var(--violet);font-size:13px;padding:7px 9px}
+#shortDays:hover,#shortDays[aria-expanded=true]{background:#be9aff14}
+#daily .section{flex-wrap:wrap}
+@media(max-width:650px){#daily .section{gap:6px}#shortDays{order:1;flex-basis:100%;text-align:left;padding-left:0}#daily h2{font-size:16px}#order{padding:7px 0}}

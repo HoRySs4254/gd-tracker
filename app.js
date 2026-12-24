@@ -239,6 +239,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   const pct=u=>u==null||u<0?'—':(u>=UNITS*100?100:Math.min(99,Math.round(u/UNITS)))+'%';
   const copies=n=>n>1?' <em>×'+number(n)+'</em>':'';
   const run=(a,b,n)=>pct(a)+' – '+pct(b)+copies(n);
+  let showShort=false;
   let current=readStorage('gd.level',null), limit=12, ascending=false, active;
   const opened=new Set();
   function setBusy(b){$('refresh').disabled=b}
@@ -487,13 +488,19 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(full)overview(active);
     $('level').replaceChildren(...list.map(l=>new Option(l.name,l.key,false,l===active)));
     banner(active);
-    const cutoff=state.dayRange==='all'?'':addDaysKey(dayKeyOfDate(new Date()),1-Number(state.dayRange));
-    const days=[...active.days.values()].filter(d=>d.dayKey>=cutoff).sort((a,b)=>b.dayKey.localeCompare(a.dayKey));
+    const allDays=[...active.days.values()];
+    const regular=allDays.filter(d=>d.playtimeNs>=1800e9);
+    const shortCount=allDays.length-regular.length;
+    const days=(showShort?allDays:regular).sort((a,b)=>b.dayKey.localeCompare(a.dayKey));
+    const toggle=$('shortDays');
+    toggle.hidden=!shortCount;
+    toggle.textContent=(showShort?'Скрыть':'Показать')+' дни короче 30 мин ('+shortCount+')';
+    toggle.setAttribute('aria-expanded',String(showShort));
     $('count').textContent=days.length;
     $('order').textContent=ascending?'Сначала старые ↑':'Сначала новые ↓';
     if(ascending)days.reverse();
-    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Лучший ран</span></div>'+days.slice(0,limit).map(drawDay).join(''):'<p id="empty">За этот период нет записей</p>';
-    $('more').hidden=days.length<=limit;
+    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Лучший ран</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм был меньше 30 минут.':'Пока нет записей')+'</p>';
+    $('more').hidden=showShort||days.length<=limit;
     $('history').querySelectorAll('details').forEach(el=>{
       if(el.open)details(el);
       el.ontoggle=()=>{
@@ -505,7 +512,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
 
   }
   function reset(){opened.clear();limit=12;render()}
-  $('level').onchange=e=>{current=e.target.value;writeStorage('gd.level',current);reset();window.scrollTo({top:0,behavior:motion()})};
+  $('level').onchange=e=>{current=e.target.value;showShort=false;writeStorage('gd.level',current);reset();window.scrollTo({top:0,behavior:motion()})};
+  $('shortDays').onclick=()=>{showShort=!showShort;render()};
   $('order').onclick=()=>{ascending=!ascending;reset()};
   $('more').onclick=()=>{limit+=12;render()};
   $('refresh').onclick=()=>refresh(true);
