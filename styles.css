@@ -329,11 +329,10 @@ summary.row{padding-block:10px}
 
 :root{--gold:#ffda8b}
 .cup{width:1.2em;height:1.2em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.pbDay summary{box-shadow:inset 2px 0 #eabd63;background:linear-gradient(100deg,#e7b6581a,#e7b65804 70%);border-radius:8px}
 .pbDay summary:hover{background-color:#252127}
 .pbDay .zero,.pbDay .date,.pbTag{color:var(--gold)}
 .pbTag{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:550;margin-top:3px;white-space:nowrap}
-.pbDay .rail i{background:linear-gradient(90deg,#bd9254,#ffdf94)}
+.rail.improved i{background:linear-gradient(90deg,#bd9254,#ffdf94)}
 #victory{display:inline-flex;position:relative;align-items:center;gap:6px;vertical-align:top;margin:0 0 14px 8px;padding:4px 10px;color:var(--gold);background:#201708eb;border:1px solid #ffdc9045;border-radius:8px;font-size:13px;font-weight:600}
 #victory i{position:absolute;left:48%;top:30%;width:4px;height:7px;opacity:0;background:#ffe0a2;border-radius:1px;pointer-events:none}
 #victory i:nth-child(odd){background:#c9a0ff;width:5px;height:5px}
@@ -353,3 +352,24 @@ summary.row{padding-block:10px}
 }
 
 @media(prefers-reduced-motion:no-preference){.awaitReveal strong{opacity:0}}
+
+.tabRow{display:flex;align-items:center;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabRow #tabs{margin:0;border:none}
+#findRuns,.daySearch{display:flex;align-items:center;gap:7px;color:var(--violet);padding:7px 10px}
+#findRuns{margin-left:auto}
+.detail .line:has(.daySearch){flex-wrap:wrap}
+.daySearch{order:1}
+#runSearch{max-height:85svh;width:min(490px,95vw);padding:20px}
+#runSearch h2{margin:2px 0}
+#scopeDay,.searchFields input,#matches{width:100%;margin-top:12px;padding:11px 14px;border:1px solid #393745;border-radius:10px;background:#23222d;color:var(--ink);font:inherit}
+.searchFields{display:flex;gap:12px;margin:16px 0 6px}
+.searchFields label{flex:1;min-width:0;color:var(--muted)}
+.searchFields input{margin-top:5px;background:var(--bg)}
+#matches{color:var(--violet);font-weight:600}
+#matches:enabled:hover{background:#322b43}
+#matches:enabled:after{content:'⌄';float:right}
+#matches[aria-expanded=true]:after{transform:rotate(180deg)}
+#foundRuns>div{padding:12px 0;border-bottom:1px solid var(--line)}
+#foundRuns small{color:var(--muted)}
+#foundRuns .rail{display:block}
+@media(max-width:600px){#findRuns span{display:none}.tabRow #tabs{gap:12px}.tabRow #tabs button{font-size:13px}.daySearch{font-size:12px;padding:5px}}

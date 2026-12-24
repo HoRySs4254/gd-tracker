@@ -189,13 +189,21 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const {key,name}=raw;
     const totals={...raw.totals,playtimeNs:playtimeWithDeaths(raw.totals)};
     const days=new Map();
-    for(const d of raw.days){
+    const prior=new Map();
+    for(const d of [...raw.days].sort((a,b)=>a.dayKey.localeCompare(b.dayKey))){
+      const best=new Map();
+      for(const [a,b] of d.runIndex||[])best.set(a,Math.max(b,best.get(a)||0));
+      const improved=new Map();
+      for(const [a,b] of best){
+        if(prior.has(a)&&b>prior.get(a))improved.set(a+'%:'+b+'%',prior.get(a));
+        prior.set(a,Math.max(b,prior.get(a)||0));
+      }
       const rows=d.rows.map(([startUnits,attempts,ends])=>{
         const endStats=ends.map(([endUnits,count])=>({endUnits,count,sourceKey:key,sourceName:name,ts:0,startedAt:null}));
         return {startUnits,attempts,endStats,bestEnd:endStats[0].endUnits,bestEndCount:endStats[0].count,
           sourceKey:key,sourceName:name,bestTs:0,bestStartedAt:null};
       });
-      const day={...d,playtimeNs:playtimeWithDeaths(d),rows,firstTs:0,lastTs:0};
+      const day={...d,improved,playtimeNs:playtimeWithDeaths(d),rows,firstTs:0,lastTs:0};
       finalizeBucket(day);
       days.set(day.dayKey,day);
     }
@@ -215,7 +223,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw Error('GitHub '+response.status);
       let data=await response.json();
-      if(force){
+      if(force||data.levels?.some(l=>!l.totals.runIndex)){
         try{
           const latest=await fetch('https://api.github.com/repos/HoRySs4254/gd-tracker/contents/public.json?ref=stats',{
             headers:{Accept:'application/vnd.github.raw+json'},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(6000)
@@ -261,11 +269,13 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('error').hidden=!state.error;
     $('error').textContent='Не удалось обновить статистику. Попробуйте ещё раз.';
   }
-  function rail(start,end){
-    return '<span class="rail" aria-hidden="true"><i style="margin-left:'+start/UNITS+'%;width:'+Math.max(0,(end-start)/UNITS)+'%"></i></span>';
+  function rail(start,end,d){
+    const previous=d?.improved.get(pct(start)+':'+pct(end));
+    const mark=previous==null?'':' improved" title="Рекорд с '+pct(start)+' · раньше '+previous+'%';
+    return '<span class="rail'+mark+'" aria-hidden="true"><i style="margin-left:'+start/UNITS+'%;width:'+Math.max(0,(end-start)/UNITS)+'%"></i></span>';
   }
-  function runLines(rows){
-    return rows.map(([a,b,n])=>'<span class="run"><span>'+run(a,b,n)+'</span>'+rail(a,b)+'</span>').join('');
+  function runLines(rows,d){
+    return rows.map(([a,b,n])=>'<span class="run"><span>'+run(a,b,n)+'</span>'+rail(a,b,d)+'</span>').join('');
   }
   const trophy='<svg class="cup" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12v5a6 6 0 0 1-12 0V4ZM6 6H2v1c0 3 2 5 5 5m11-6h4v1c0 3-2 5-5 5m-5 3v5m-5 0h10"/></svg>';
   function drawDay(d){
@@ -275,15 +285,20 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const date=parseDayKey(d.dayKey),r=d.bestRow;
     const label=date.getDate()+' '+MONTHS_SHORT[date.getMonth()]+(date.getFullYear()===new Date().getFullYear()?'':" ’"+String(date.getFullYear()).slice(-2));
     const repeat=r?r.endStats.filter(e=>pct(e.endUnits)===pct(r.bestEnd)).reduce((n,e)=>n+e.count,0):0;
-    const range=runLines(d.top??(r?[[r.startUnits,r.bestEnd,repeat]]:[]))||'—';
+    const range=runLines(d.top??(r?[[r.startUnits,r.bestEnd,repeat]]:[]),d)||'—';
     return '<details '+(marked?'class="pbDay" ':'')+'data-day="'+d.dayKey+'" '+(opened.has(d.dayKey)?'open':'')+'><summary class="row"><span class="date">'+label+'<small>'+WEEKDAYS_SHORT[date.getDay()]+'</small>'+badge+'</span><span>'+number(d.attempts)+'</span><span>'+formatSpan(d.playtimeNs)+'</span><span class="zero">'+pct(d.dayFromZeroUnits)+'</span><span class="topRuns">'+range+'</span></summary><div class="detail"></div></details>';
   }
   function details(el){
     const d=active.days.get(el.dataset.day);
     const box=el.querySelector('.detail');
     box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · Из плейтайма после смерти '+formatSpan(d.deadNs)+'</p>';
-    if(!d.rows.length){box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
+    const search=document.createElement('button');
+    search.textContent='Поиск за день';
+    search.className='daySearch';
+    search.onclick=()=>openSearch(d.dayKey);
+    if(!d.rows.length){box.append(search);return}
     box.innerHTML+='<div class="line"><b>Раны по позициям</b><div class="space"></div><select aria-label="Порядок ранов"><option value="progress">По прогрессу</option><option value="start">По старту</option><option value="end">По финишу</option></select></div><div class="items"></div>';
+    box.querySelector('.line').prepend(search);
     const sel=box.querySelector('select');
     sel.value=state.sortBy;
     let all=false;
@@ -301,7 +316,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
           else stats.push({end,count:e.count});
         }
         const best=stats.shift();
-        const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b>'+rail(r.startUnits,r.bestEnd);
+        const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b>'+rail(r.startUnits,r.bestEnd,d);
         if(!stats.length)return '<div class="slot"><div class="result">'+content+'</div></div>';
         return '<div class="slot"><button type="button" class="result" aria-expanded="false">'+content+'</button><div class="ends" hidden><span>Ещё с '+pct(r.startUnits)+'</span>'+stats.map(e=>'<span>'+e.end+copies(e.count)+'</span>').join('')+'</div></div>';
       }).join('');
@@ -365,12 +380,59 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     ).join('')||'<small>Пока нет рекордов с нуля.</small>';
     if(!$('recordDialog').open)$('recordDialog').showModal();
   }
-  $('recordDialog').onclick=$('timeDialog').onclick=e=>{
+  function openSearch(key=''){
+    $('searchLevel').textContent=active.name;
+    const scope=$('scopeDay');
+    scope.replaceChildren(new Option('Весь уровень',''),...[...active.days.keys()].sort().reverse().map(k=>new Option(formatDayTitle(k),k)));
+    scope.value=key;
+    $('fromPct').value='0';
+    $('toPct').value='20';
+    $('foundRuns').hidden=true;
+    searchScope();
+    $('runSearch').showModal();
+    $('toPct').select();
+  }
+  function queryRuns(){
+    const key=$('scopeDay').value, bucket=key?active.days.get(key):active.totals;
+    const rows=bucket?.runIndex;
+    const parse=id=>{
+      const s=$(id).value.trim();
+      return /^\d{1,3}\s*(?:%\+?|\+%?)?$/.test(s)?parseInt(s,10):NaN;
+    };
+    const a=parse('fromPct'),min=parse('toPct');
+    const btn=$('matches'),list=$('foundRuns');
+    const error=!rows?'Данные обновляются…':!(a>=0&&a<100&&min>=0&&min<=100)?'Введите проценты от 0 до 100':'';
+    const hits=(rows||[]).filter(([x,b])=>x===a&&b>=min).sort((x,y)=>y[1]-x[1]);
+    const n=hits.reduce((s,r)=>s+r[2],0);
+    btn.disabled=!n;
+    btn.textContent=error||quantity(n,'ран','рана','ранов');
+    btn.setAttribute('aria-expanded',String(!!n&&!list.hidden));
+    list.innerHTML=hits.map(([,b,count])=>{
+      let missing=count;
+      const dates=[];
+      if(!key)for(const d of [...active.days.values()].reverse()){
+        const num=d.runIndex?.find(([x,y])=>x===a&&y===b)?.[2];
+        if(num){dates.push(formatDayShort(d.dayKey)+copies(num));missing-=num}
+      }
+      if(!key&&missing>0)dates.push('Без даты'+copies(missing));
+      return '<div><div class="line">'+run(a*UNITS,b*UNITS,count)+rail(a*UNITS,b*UNITS,key?bucket:null)+'</div><small>'+dates.join(' · ')+'</small></div>';
+    }).join('');
+  }
+  function searchScope(){
+    const rows=($('scopeDay').value?active.days.get($('scopeDay').value):active.totals)?.runIndex||[];
+    $('starts').replaceChildren(...[...new Set(rows.map(r=>r[0]))].sort((a,b)=>a-b).map(n=>new Option(n+'%',n)));
+    queryRuns();
+  }
+  $('findRuns').onclick=()=>openSearch();
+  $('scopeDay').onchange=searchScope;
+  $('fromPct').oninput=$('toPct').oninput=queryRuns;
+  $('matches').onclick=()=>{$('foundRuns').hidden=!$('foundRuns').hidden;queryRuns()};
+  $('runSearch').onclick=$('recordDialog').onclick=$('timeDialog').onclick=e=>{
     if(e.target!==e.currentTarget)return;
     const b=e.currentTarget.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.currentTarget.close();
   };
-  window.addEventListener('hashchange',()=>{$('timeDialog').close();$('recordDialog').close()});
+  window.addEventListener('hashchange',()=>{$('runSearch').close();$('timeDialog').close();$('recordDialog').close()});
   const heatSelection=new Map();
   function drawDeaths(level){
     const values=level.totals.deathMap;
@@ -813,6 +875,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       active=null;bannerKey='';showHome(list);return;
     }
     active=target;
+    if($('runSearch').open)searchScope();
     current=active.key;
     writeStorage('gd.level',current);
     switchTab(page==='level');
