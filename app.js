@@ -250,18 +250,29 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('error').hidden=!state.error;
     $('error').textContent='Не удалось обновить статистику. Попробуйте ещё раз.';
   }
+  function rail(start,end){
+    return '<span class="rail" aria-hidden="true"><i style="margin-left:'+start/UNITS+'%;width:'+Math.max(0,(end-start)/UNITS)+'%"></i></span>';
+  }
+  function runLines(rows){
+    return rows.map(([a,b,n])=>'<span class="run"><span>'+run(a,b,n)+'</span>'+rail(a,b)+'</span>').join('');
+  }
+  function training(rows){
+    if(!rows?.length)return '';
+    return '<section class="training"><h3>Noclip / Speedhack</h3><div class="topRuns">'+runLines(rows)+'</div><small>Death Tracker пометил эти раны флагом cheated. Режим не указан.</small></section>';
+  }
   function drawDay(d){
     const date=parseDayKey(d.dayKey),r=d.bestRow;
     const label=date.getDate()+' '+MONTHS_SHORT[date.getMonth()]+(date.getFullYear()===new Date().getFullYear()?'':" ’"+String(date.getFullYear()).slice(-2));
     const repeat=r?r.endStats.filter(e=>pct(e.endUnits)===pct(r.bestEnd)).reduce((n,e)=>n+e.count,0):0;
-    const range=r?'<span>'+run(r.startUnits,r.bestEnd,repeat)+'</span><span class="rail"><i style="margin-left:'+r.startUnits/UNITS+'%;width:'+Math.max(0,(r.bestEnd-r.startUnits)/UNITS)+'%"></i></span>':'—';
-    return '<details data-day="'+d.dayKey+'" '+(opened.has(d.dayKey)?'open':'')+'><summary class="row"><span class="date">'+label+'<small>'+WEEKDAYS_SHORT[date.getDay()]+'</small></span><span>'+number(d.attempts)+'</span><span>'+formatSpan(d.playtimeNs)+'</span><span class="zero">'+pct(d.dayFromZeroUnits)+'</span><span class="run">'+range+'</span></summary><div class="detail"></div></details>';
+    const range=runLines(d.top??(r?[[r.startUnits,r.bestEnd,repeat]]:[]))||'—';
+    return '<details data-day="'+d.dayKey+'" '+(opened.has(d.dayKey)?'open':'')+'><summary class="row"><span class="date">'+label+'<small>'+WEEKDAYS_SHORT[date.getDay()]+'</small></span><span>'+number(d.attempts)+'</span><span>'+formatSpan(d.playtimeNs)+'</span><span class="zero">'+pct(d.dayFromZeroUnits)+'</span><span class="topRuns">'+range+'</span></summary><div class="detail"></div></details>';
   }
   function details(el){
     const d=active.days.get(el.dataset.day);
     const box=el.querySelector('.detail');
     box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · Из плейтайма после смерти '+formatSpan(d.deadNs)+'</p>';
-    if(!d.rows.length){box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
+    box.innerHTML+=training(d.flagged);
+    if(!d.rows.length){if(d.flagged?.length)return;box.innerHTML+='<small>Нет ранов с датой за этот день.</small>';return}
     box.innerHTML+='<div class="line"><b>Раны по позициям</b><div class="space"></div><select aria-label="Порядок ранов"><option value="progress">По прогрессу</option><option value="start">По старту</option><option value="end">По финишу</option></select></div><div class="items"></div>';
     const sel=box.querySelector('select');
     sel.value=state.sortBy;
@@ -280,7 +291,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
           else stats.push({end,count:e.count});
         }
         const best=stats.shift();
-        const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b><small>'+attemptsLabel(r.attempts)+'</small>';
+        const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b>'+rail(r.startUnits,r.bestEnd);
         if(!stats.length)return '<div class="slot"><div class="result">'+content+'</div></div>';
         return '<div class="slot"><button type="button" class="result" aria-expanded="false">'+content+'</button><div class="ends" hidden><span>Ещё с '+pct(r.startUnits)+'</span>'+stats.map(e=>'<span>'+e.end+copies(e.count)+'</span>').join('')+'</div></div>';
       }).join('');
@@ -420,6 +431,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
+    $('overall').insertAdjacentHTML('beforeend',training(t.flagged));
     drawDeaths(level);
     if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
     if($('recordDialog').open&&t.records)recordHistory(level);
@@ -726,7 +738,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('count').textContent=days.length;
     $('order').textContent=ascending?'Сначала старые ↑':'Сначала новые ↓';
     if(ascending)days.reverse();
-    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Лучший ран</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм был меньше 30 минут.':'Пока нет записей')+'</p>';
+    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Топ-3 рана</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм был меньше 30 минут.':'Пока нет записей')+'</p>';
     $('more').hidden=showShort||days.length<=limit;
     $('history').querySelectorAll('details').forEach(el=>{
       if(el.open)details(el);
