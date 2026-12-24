@@ -332,9 +332,7 @@ summary.row{padding-block:10px}
 .pbDay summary:hover{background-color:#252127}
 .pbDay .zero,.pbDay .date,.pbTag{color:var(--gold)}
 .pbTag{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:550;margin-top:3px;white-space:nowrap}
-.rail.improved{overflow:visible}
-#history .rail.improved{height:6px}
-#history .rail.improved i{position:relative;border-radius:0;background:#f0e2ff}
+#history .rail.improved i{background:#f0e2ff}
 
 #victory{display:inline-flex;position:relative;align-items:center;gap:6px;vertical-align:top;margin:0 0 14px 8px;padding:4px 10px;color:var(--gold);background:#201708eb;border:1px solid #ffdc9045;border-radius:8px;font-size:13px;font-weight:600}
 #victory i{position:absolute;left:48%;top:30%;width:4px;height:7px;opacity:0;background:#ffe0a2;border-radius:1px;pointer-events:none}
@@ -380,6 +378,6 @@ summary.row{padding-block:10px}
 #foundRuns .rail{position:relative;overflow:visible;height:6px;min-width:50px}
 #foundRuns .rail i{opacity:.63}
 .searched{position:absolute;top:0;height:100%;background:#f0e2ff;box-shadow:0 0 7px #c399ff70}
-:is(.searched,#history .rail.improved i)::before,:is(.searched,#history .rail.improved i)::after{content:"";position:absolute;top:-4px;width:2px;height:14px;background:white;border-radius:2px}
-:is(.searched,#history .rail.improved i)::before{left:-1px}
-:is(.searched,#history .rail.improved i)::after{right:-1px}
+.searched::before,.searched::after{content:"";position:absolute;top:-4px;width:2px;height:14px;background:white;border-radius:2px}
+.searched::before{left:-1px}
+.searched::after{right:-1px}
