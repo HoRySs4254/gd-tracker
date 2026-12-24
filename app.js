@@ -267,12 +267,16 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function runLines(rows){
     return rows.map(([a,b,n])=>'<span class="run"><span>'+run(a,b,n)+'</span>'+rail(a,b)+'</span>').join('');
   }
+  const trophy='<svg class="cup" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12v5a6 6 0 0 1-12 0V4ZM6 6H2v1c0 3 2 5 5 5m11-6h4v1c0 3-2 5-5 5m-5 3v5m-5 0h10"/></svg>';
   function drawDay(d){
+    const pb=active.totals.records?.at(-1);
+    const marked=pb?.day===d.dayKey;
+    const badge=marked?'<span class="pbTag">'+trophy+'Рекорд · '+Number(pb.percent)+'%</span>':'';
     const date=parseDayKey(d.dayKey),r=d.bestRow;
     const label=date.getDate()+' '+MONTHS_SHORT[date.getMonth()]+(date.getFullYear()===new Date().getFullYear()?'':" ’"+String(date.getFullYear()).slice(-2));
     const repeat=r?r.endStats.filter(e=>pct(e.endUnits)===pct(r.bestEnd)).reduce((n,e)=>n+e.count,0):0;
     const range=runLines(d.top??(r?[[r.startUnits,r.bestEnd,repeat]]:[]))||'—';
-    return '<details data-day="'+d.dayKey+'" '+(opened.has(d.dayKey)?'open':'')+'><summary class="row"><span class="date">'+label+'<small>'+WEEKDAYS_SHORT[date.getDay()]+'</small></span><span>'+number(d.attempts)+'</span><span>'+formatSpan(d.playtimeNs)+'</span><span class="zero">'+pct(d.dayFromZeroUnits)+'</span><span class="topRuns">'+range+'</span></summary><div class="detail"></div></details>';
+    return '<details '+(marked?'class="pbDay" ':'')+'data-day="'+d.dayKey+'" '+(opened.has(d.dayKey)?'open':'')+'><summary class="row"><span class="date">'+label+'<small>'+WEEKDAYS_SHORT[date.getDay()]+'</small>'+badge+'</span><span>'+number(d.attempts)+'</span><span>'+formatSpan(d.playtimeNs)+'</span><span class="zero">'+pct(d.dayFromZeroUnits)+'</span><span class="topRuns">'+range+'</span></summary><div class="detail"></div></details>';
   }
   function details(el){
     const d=active.days.get(el.dataset.day);
@@ -436,6 +440,68 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     });
     plot(saved?.i??highest);
   }
+  const revealed=new Set(),celebrated=new Set();
+  const calm=matchMedia('(prefers-reduced-motion: reduce)');
+  let revealObserver;
+  function revealFacts(level,counted,streak){
+    revealObserver?.disconnect();
+    const facts=$('overall').querySelector('.facts');
+    if(calm.matches||revealed.has(level.key)||!window.IntersectionObserver)return;
+    facts.classList.add('awaitReveal');
+    const nodes=facts.querySelectorAll('strong');
+    const t=level.totals;
+    const final=Array.from(nodes,n=>n.textContent);
+    const writers=[
+      k=>number(Math.round(counted*k)),
+      k=>formatSpan(t.playtimeNs*k),
+      null,
+      t.bestFromZeroUnits>0?k=>pct(t.bestFromZeroUnits*k):null,
+      k=>dayCount(Math.round(streak.days*k)),
+      k=>dayCount(Math.round(streak.current*k))
+    ];
+    revealObserver=new IntersectionObserver(([entry],observer)=>{
+      if(!entry.isIntersecting||!facts.isConnected||!full||active!==level)return;
+      observer.disconnect();
+      revealed.add(level.key);
+      facts.classList.remove('awaitReveal');
+      facts.classList.add('revealing');
+      const now=performance.now();
+      const frame=time=>{
+        if(!facts.isConnected)return;
+        const t=calm.matches?1:Math.min(1,Math.max(0,(time-now)/600));
+        nodes.forEach((node,i)=>{
+          if(writers[i])node.textContent=t===1?final[i]:writers[i](1-(1-t)**3);
+        });
+        if(t<1)requestAnimationFrame(frame);
+      };
+      frame(now);
+    },{threshold:.12});
+    revealObserver.observe(facts);
+  }
+  function showCompletion(level){
+    const won=level.totals.bestFromZeroUnits>=100*UNITS;
+    const badge=$('victory');
+    badge.hidden=!won;
+    if(!won){badge.replaceChildren();return}
+    if(badge.dataset.key===level.key&&badge.childElementCount)return;
+    badge.dataset.key=level.key;
+    badge.innerHTML=trophy+'Уровень пройден · 100%';
+    if(calm.matches||celebrated.has(level.key))return;
+    celebrated.add(level.key);
+    badge.animate([{opacity:0,transform:'translateY(8px) scale(.96)'},{opacity:1,transform:'none'}],{duration:480,easing:'ease-out'});
+    for(let i=0;i<22;i++){
+      const dot=document.createElement('i');
+      const angle=Math.PI*(i+1)/23;
+      const x=Math.cos(angle)*(75+(i%5)*17),y=-Math.sin(angle)*(55+(i%4)*19);
+      badge.append(dot);
+      const animation=dot.animate([
+        {transform:'translate(0,0)',opacity:0},
+        {opacity:1,offset:.18},
+        {transform:'translate('+x+'px,'+y+'px) rotate(200deg)',opacity:0}
+      ],{duration:850+(i%5)*75,delay:150+(i%4)*55,easing:'ease-out'});
+      animation.onfinish=()=>dot.remove();
+    }
+  }
   function overview(level){
     const t=level.totals, best=t.bestResult;
     const counted=Math.max(t.datedAttempts,t.attempts-(t.cheatedSkipped||0));
@@ -452,6 +518,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
+    revealFacts(level,counted,streak);
     drawDeaths(level);
     if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
     if($('recordDialog').open&&t.records)recordHistory(level);
@@ -563,8 +630,13 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     cards.replaceChildren();
     for(const level of selected){
       const a=document.createElement('a');
-      a.className='levelCard';a.href=linkTo(level);
+      a.className=completed?'levelCard won':'levelCard';a.href=linkTo(level);
       a.innerHTML='<b>'+esc(level.name)+'</b><small>'+pct(level.totals.bestFromZeroUnits)+' с нуля · '+formatSpan(level.totals.playtimeNs)+'</small>';
+      const bar=document.createElement('span');
+      bar.className='cardProgress';
+      bar.setAttribute('aria-hidden','true');
+      bar.style.setProperty('--extent',Math.min(100,Math.max(0,level.totals.bestFromZeroUnits/UNITS))+'%');
+      a.append(bar);
       cards.append(a);
       cardCover(a,level);
     }
@@ -745,6 +817,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     writeStorage('gd.level',current);
     switchTab(page==='level');
     $('level').replaceChildren(...list.map(l=>new Option(l.name,l.key,false,l===active)));
+    showCompletion(active);
     banner(active);
     const allDays=[...active.days.values()];
     const regular=allDays.filter(d=>d.playtimeNs>=1800e9);

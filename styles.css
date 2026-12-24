@@ -326,3 +326,30 @@ summary.row{padding-block:10px}
 .axis span{position:absolute;top:calc(100% + 7px);transform:translateX(-50%)}
 .heatFoot select{background:#22202a;padding:6px 10px;font-size:13px}
 @media(max-width:600px){.plot{margin-left:34px;font-size:11px}.axis span:nth-child(even){display:none}.bars i{border-radius:2px 2px 0 0}}
+
+:root{--gold:#ffda8b}
+.cup{width:1.2em;height:1.2em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pbDay summary{box-shadow:inset 2px 0 #eabd63;background:linear-gradient(100deg,#e7b6581a,#e7b65804 70%);border-radius:8px}
+.pbDay summary:hover{background-color:#252127}
+.pbDay .zero,.pbDay .date,.pbTag{color:var(--gold)}
+.pbTag{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:550;margin-top:3px;white-space:nowrap}
+.pbDay .rail i{background:linear-gradient(90deg,#bd9254,#ffdf94)}
+#victory{display:inline-flex;position:relative;align-items:center;gap:6px;vertical-align:top;margin:0 0 14px 8px;padding:4px 10px;color:var(--gold);background:#201708eb;border:1px solid #ffdc9045;border-radius:8px;font-size:13px;font-weight:600}
+#victory i{position:absolute;left:48%;top:30%;width:4px;height:7px;opacity:0;background:#ffe0a2;border-radius:1px;pointer-events:none}
+#victory i:nth-child(odd){background:#c9a0ff;width:5px;height:5px}
+.cardProgress{display:block;position:relative;height:3px;background:#ffffff25;border-radius:3px;margin-top:15px;overflow:hidden}
+.cardProgress:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--extent);background:linear-gradient(90deg,#9770ff,#e1caff);border-radius:inherit}
+.won .cardProgress:before{background:var(--gold)}
+.levelCard.won{border-color:#ffda8b55}
+.won:after{content:"✓";color:var(--gold)}
+.facts strong{font-variant-numeric:tabular-nums}
+@media(max-width:800px){.pbTag{font-size:11px;gap:3px}.pbDay .date{padding-left:6px}}
+@media(max-width:600px){.pbTag{font-size:10px;white-space:normal;line-height:1.2}.pbDay .date{padding-left:4px}.pbTag .cup{display:none}#victory{margin-left:4px;font-size:12px}}
+@media(prefers-reduced-motion:no-preference){
+ .cardProgress:before{transform-origin:left;animation:stretchProgress .68s cubic-bezier(.2,.7,.25,1) both}
+ .revealing strong{animation:rise .35s ease-out}
+ @keyframes stretchProgress{from{transform:scaleX(0)}}
+ .pbDay summary{transition:background-color .2s}
+}
+
+@media(prefers-reduced-motion:no-preference){.awaitReveal strong{opacity:0}}
