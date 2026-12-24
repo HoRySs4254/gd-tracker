@@ -667,6 +667,21 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function poll(){if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
+  const artwork=$('floaters');
+  const allowDrift=matchMedia('(min-width:1180px) and (min-height:540px) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
+  function moveArtwork(x,y){
+    artwork.style.setProperty('--dx',x+'px');
+    artwork.style.setProperty('--dy',y+'px');
+  }
+  window.addEventListener('pointermove',e=>{
+    if(allowDrift.matches)moveArtwork((e.clientX/innerWidth-.5)*12,(e.clientY/innerHeight-.5)*14);
+  },{passive:true});
+  document.addEventListener('pointerleave',()=>moveArtwork(0,0));
+  allowDrift.addEventListener('change',()=>moveArtwork(0,0));
+  const artworkVisibility=()=>artwork.classList.toggle('below',scrollY>innerHeight*.72);
+  window.addEventListener('scroll',artworkVisibility,{passive:true});
+  window.addEventListener('resize',artworkVisibility);
+  artworkVisibility();
   refresh(false);
 })();
 

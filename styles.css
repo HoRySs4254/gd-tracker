@@ -233,3 +233,28 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 .plans li:has(a):hover{border-color:#b9a2ff80}
 @media(prefers-reduced-motion:no-preference){.plans li img{transition:transform .35s ease}.plans li:hover img{transform:scale(1.05)}}
 @media(max-width:640px){.plans{gap:24px}#goals li:not(.blank){min-height:70px;font-size:16px}.plans li:not(.blank){padding:0 10px;gap:9px}}
+
+/* Side artwork stays entirely outside the 980px content column. */
+#floaters{display:none;pointer-events:none;user-select:none}
+@media(min-width:1180px) and (min-height:540px){
+  #floaters{display:block;position:fixed;inset:65px 0 0;z-index:2;overflow:hidden;opacity:0;transition:opacity .45s}
+  body:has(#home:not([hidden])) #floaters,#floaters.below{opacity:1}
+  .orbit{position:absolute;inset-block:0;width:calc((100% - 980px)/2);transform:translate(var(--dx,0px),var(--dy,0px));transition:transform 1.1s ease-out}
+  .orbit.left{left:0}
+  .orbit.right{right:0;transform:translate(calc(var(--dx,0px)*-.75),calc(var(--dy,0px)*-.75))}
+  .orbit img{position:absolute;left:var(--x);top:var(--y);width:min(var(--size),57%,15vh);height:auto;opacity:.87;filter:drop-shadow(0 6px 16px #8e6bf32b);transform:translate(-50%,-50%) rotate(var(--angle))}
+  .left img:nth-child(1){--x:46%;--y:17%;--size:93px;--angle:-12deg;--time:8s;--start:-3s}
+  .left img:nth-child(2){--x:56%;--y:49%;--size:136px;--angle:-14deg;--time:10s;--start:-7s}
+  .left img:nth-child(3){--x:43%;--y:81%;--size:88px;--angle:8deg;--time:9s;--start:-1s}
+  .right img:nth-child(1){--x:54%;--y:21%;--size:91px;--angle:14deg;--time:9.5s;--start:-6s}
+  .right img:nth-child(2){--x:43%;--y:51%;--size:110px;--angle:-10deg;--time:11s;--start:-2s}
+  .right img:nth-child(3){--x:55%;--y:83%;--size:123px;--angle:9deg;--time:8.5s;--start:-5s}
+}
+@media(min-width:1180px) and (min-height:540px) and (prefers-reduced-motion:no-preference){
+ .orbit img{animation:drift var(--time) ease-in-out var(--start) infinite}
+ @keyframes drift{
+   0%,100%{transform:translate(-54%,-59%) rotate(calc(var(--angle) - 5deg))}
+   50%{transform:translate(-46%,-41%) rotate(calc(var(--angle) + 5deg))}
+ }
+}
+@media(prefers-reduced-motion:reduce){#floaters,.orbit{transition:none}}
