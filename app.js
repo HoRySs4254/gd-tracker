@@ -388,9 +388,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('fromPct').value='0';
     $('toPct').value='20';
     $('foundRuns').hidden=true;
-    searchScope();
+    queryRuns();
     $('runSearch').showModal();
-    $('toPct').select();
+    $('fromPct').select();
   }
   function queryRuns(){
     const key=$('scopeDay').value, bucket=key?active.days.get(key):active.totals;
@@ -418,15 +418,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       return '<div><div class="line">'+run(a*UNITS,b*UNITS,count)+rail(a*UNITS,b*UNITS,key?bucket:null)+'</div><small>'+dates.join(' · ')+'</small></div>';
     }).join('');
   }
-  function searchScope(){
-    const select=$('fromPct'), previous=select.value;
-    const starts=new Set([0,...(active.totals.runIndex||[]).map(r=>r[0])]);
-    select.replaceChildren(...[...starts].sort((a,b)=>a-b).map(n=>new Option(n+'%',n)));
-    if(previous&&starts.has(Number(previous)))select.value=previous;
-    queryRuns();
-  }
   $('findRuns').onclick=()=>openSearch();
-  $('scopeDay').onchange=searchScope;
+  $('scopeDay').onchange=queryRuns;
   $('fromPct').oninput=$('toPct').oninput=queryRuns;
   $('matches').onclick=()=>{$('foundRuns').hidden=!$('foundRuns').hidden;queryRuns()};
   $('runSearch').onclick=$('recordDialog').onclick=$('timeDialog').onclick=e=>{
@@ -877,7 +870,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       active=null;bannerKey='';showHome(list);return;
     }
     active=target;
-    if($('runSearch').open)searchScope();
+    if($('runSearch').open)queryRuns();
     current=active.key;
     writeStorage('gd.level',current);
     switchTab(page==='level');
