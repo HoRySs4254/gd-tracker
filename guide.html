@@ -1,12 +1,12 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Как начать · GD tracker</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=49">
+<title>Как начать · GD tracker</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=50">
 <style>main{max-width:680px;padding:48px 0 80px;line-height:1.75}a,b{color:var(--violet)}h2{margin-top:32px}aside{background:#242030;padding:16px;border-radius:12px}code{overflow-wrap:anywhere}</style>
 <main><a href="./">← GD tracker</a><h1>Как начать</h1>
-<aside id="notice">Регистрация пока закрыта. Можно настроить уровни в игре. <a href="./#player/HoRySs">Посмотреть пример профиля</a></aside>
+<aside><a href="GD-connect.zip">Скачать комплект подключения для Windows ↓</a> · <a href="./#player/HoRySs">Пример профиля</a></aside>
 <h2>1. Установи мод</h2>
 <p>На Windows установи Geode, Death Tracker и Level ID API. Закрой игру и помести <a download href="horyss.gd-tracker.geode">GD tracker 2.6.0</a> в папку <code>Geometry Dash/geode/mods</code>. После запуска мод сам найдёт данные Death Tracker.</p>
 <h2>2. Подключи профиль</h2>
-<p>Когда регистрация откроется, скачай комплект подключения и распакуй его. Установи Node.js 24 и запусти <b>Connect.cmd</b>. Введи ник латиницей и, если хочешь, числовой ID профиля Global Demonlist. Почта не нужна.</p>
+<p>Закрой игру. Скачай комплект подключения по ссылке выше и распакуй его. Установи <a href="https://nodejs.org/">Node.js 24</a> и запусти <b>Connect.cmd</b>. Введи ник латиницей и, если хочешь, числовой ID профиля Global Demonlist. Почта не нужна. Регистрация создаёт публичный профиль GD tracker в Supabase. Ник выбирает первый зарегистрировавшийся. Это не подтверждает владение аккаунтом Geometry Dash. В тестовый период доступно 100 профилей и до 10 регистраций в час. После подключения запусти игру и открой профиль через поиск на главной.</p>
 <p>Сохрани резервную копию <code>%LOCALAPPDATA%/GeometryDash/geode/mods/horyss.gd-tracker/publisher/account.json</code> в надёжном месте. В файле личный ключ. С ним можно менять профиль. Если переходишь на другой компьютер, положи файл туда же до запуска Connect.cmd. Передавай друзьям только ссылку на профиль.</p>
 <h2>3. Добавь уровень</h2>
 <p>Открой оригинал в игре и нажми <b>Tracker</b>. Укажи через запятую ID копий в <b>StartPos IDs</b>, например <code>148-editor, 149-editor</code>. Все версии появятся под названием оригинала. <b>Showcase URL</b> открывается по нажатию на название. Для своего фона вставь прямую HTTPS-ссылку в <b>Banner URL</b>. Без неё сайт проверит превью указанного шоукейса и баннер GDL.</p>
@@ -17,4 +17,4 @@
 <h2>5. Проверь статистику</h2>
 <p>Мод проверяет данные раз в минуту, при выходе с уровня и после сохранения настроек уровня. Открытая вкладка проверяет обновления раз в минуту. Обычно получается до двух минут плюс задержки сети и кеша. Синхронизация передаёт сводку по выбранным уровням, включая раны и дни. Её видят все, у кого есть ссылка. Для обновления вручную нажми ↻.</p>
 <p>Плейтайм включает время после смерти. Паузы считаются отдельно. Порог игрового дня меняется в настройках мода. Попытки из практики входят в счётчик, распознанные тренировочные раны и раны с меткой cheated исключаются из прогресса.</p></main>
-<script src="config.js?v=49"></script><script>if(trackerConfig.api)document.getElementById('notice').innerHTML='<a href="GD-connect.zip">Скачать комплект подключения</a>'</script></html>
+</html>

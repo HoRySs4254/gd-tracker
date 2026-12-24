@@ -500,3 +500,5 @@ dialog,#searchLevel,#timeLevel,#recordLevel{--violet:var(--level-accent);color:v
 
 .cardRank{position:absolute;top:15px;left:16px;background:#100d19ba;color:white;padding:3px 8px;border-radius:6px;font-size:13px}
 .intro>div:first-child{min-width:0}
+
+#findPlayer:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}#findPlayer input{width:min(235px,100%);font-weight:400}#findPlayer button{background:#30253f;padding:14px 18px;color:#e1cfff}#findPlayer button:hover{background:#423155}
