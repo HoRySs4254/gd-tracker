@@ -196,7 +196,7 @@ details[open] .detail{animation:rise .28s ease-out}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:8%;padding-bottom:32px}
 .plans ol{list-style:none;padding:0;margin:13px 0 0;counter-reset:place}
 .plans li{display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
-.plans li:before{content:counter(place,decimal-leading-zero);counter-increment:place;color:var(--muted);font-size:13px}
+.plans li:before{content:counter(place);counter-increment:place;color:var(--muted);font-size:13px}
 #goals li:before{content:"";width:8px;height:8px;border:1.5px solid var(--violet);border-radius:50%;margin:0 3px}
 #hardest li:first-child:before,.plans a{color:var(--violet)}
 .plans .blank:before,#goals .blank:before{display:none}
@@ -221,8 +221,8 @@ details[open] .detail{animation:rise .28s ease-out}
 #cards .blank{grid-column:1/-1}
 .plans{gap:4%}
 .plans ol{display:grid;gap:8px}
-.plans li:not(.blank){position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:#211e2c;border:1px solid #ffffff15;min-height:54px;padding:0 15px;gap:12px;color:#fff;text-shadow:0 1px 5px #080611}
-#goals li:not(.blank){min-height:96px;font-size:18px}
+.plans li:not(.blank){position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:#211e2c;border:1px solid #ffffff15;min-height:96px;font-size:18px;padding:0 15px;gap:12px;color:#fff;text-shadow:0 1px 5px #080611}
+#hardest li:before{width:16px;text-align:center;font-size:15px;font-weight:600}
 .plans li img,.plans li:not(.blank):after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-2}
 .plans li:not(.blank):after{content:"";z-index:-1;background:linear-gradient(90deg,#0e0b19eb 0%,#110e1bd1 32%,#0f0b1852 76%,#100c1bc2)}
 .plans li:before{color:#e2d5ff;flex:none}
@@ -232,7 +232,7 @@ details[open] .detail{animation:rise .28s ease-out}
 .plans .place:hover{color:white;background:#614499}
 .plans li:has(a):hover{border-color:#b9a2ff80}
 @media(prefers-reduced-motion:no-preference){.plans li img{transition:transform .35s ease}.plans li:hover img{transform:scale(1.05)}}
-@media(max-width:640px){.plans{gap:24px}#goals li:not(.blank){min-height:70px;font-size:16px}.plans li:not(.blank){padding:0 10px;gap:9px}}
+@media(max-width:640px){.plans{gap:24px}.plans li:not(.blank){min-height:70px;font-size:16px;padding:0 10px;gap:9px}}
 
 /* Side artwork stays entirely outside the 980px content column. */
 #floaters{display:none;pointer-events:none;user-select:none}
