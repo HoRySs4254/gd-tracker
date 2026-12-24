@@ -319,6 +319,78 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
   const quantity=(n,one,few,many)=>number(n)+' '+({one,few,many}[plural.select(n)]||many);
   const dayCount=n=>quantity(n,'день','дня','дней');
+  function duration(ns){
+    const sec=Math.round(ns/1e9);
+    return Math.floor(sec/3600)+':'+pad2(Math.floor(sec/60)%60)+':'+pad2(sec%60);
+  }
+  function timeBreakdown(level){
+    const t=level.totals;
+    const row=(name,time,dead,paused)=>'<tr><th scope="row">'+name+'</th><td>'+duration(time)+'</td><td>'+duration(dead)+'</td><td>'+duration(paused)+'</td></tr>';
+    $('timeLevel').textContent=level.name;
+    $('timeRows').innerHTML=t.versions.map(v=>row((v.original?'Оригинал':'StartPos')+'<small>'+esc(v.id)+'</small>',playtimeWithDeaths(v),v.deadNs,v.pausedNs)).join('');
+    $('timeTotal').innerHTML=row('Всего',t.playtimeNs,t.deadNs,t.pausedNs);
+    if(!$('timeDialog').open)$('timeDialog').showModal();
+  }
+  $('timeDialog').onclick=e=>{
+    if(e.target!==e.currentTarget)return;
+    const b=e.currentTarget.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.currentTarget.close();
+  };
+  window.addEventListener('hashchange',()=>$('timeDialog').close());
+  const heatSelection=new Map();
+  function drawDeaths(level){
+    const values=level.totals.deathMap;
+    if(!Array.isArray(values)||values.length!==100)return;
+    const total=values.reduce((sum,n)=>sum+n,0),peak=Math.max(...values);
+    const section=document.createElement('section');
+    section.className='heat';
+    const deaths=n=>quantity(n,'смерть','смерти','смертей');
+    section.innerHTML='<div class="heatHead"><h2>Смерти с нуля</h2><small>'+deaths(total)+'</small></div>';
+    $('overall').append(section);
+    if(!total){section.innerHTML+='<small>Пока нет смертей с нуля.</small>';return}
+    const highest=values.indexOf(peak);
+    const top=values.map((n,i)=>({n,i})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,3);
+    const points=top.map(({i,n})=>'<button data-p="'+i+'">'+i+'% <span>'+number(n)+'</span></button>').join('');
+    section.innerHTML+='<div class="heatInfo"><div>Чаще всего '+points+'</div><output></output></div><div class="heatGrid" role="group" aria-label="Проценты уровня. Стрелки переключают ячейки"></div><div class="heatFoot"><small>Проценты округлены · Без ранов со StartPos</small><small>Реже <i></i> Чаще</small></div>';
+    const grid=section.querySelector('.heatGrid'),out=section.querySelector('output');
+    const share=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1,style:'percent'});
+    const describe=i=>i+'% · '+deaths(values[i])+' · '+(values[i]&&values[i]/total<.0005?'менее 0,1%':share.format(values[i]/total));
+    let selected=heatSelection.get(level.key)??highest,prev;
+    function show(i){
+      if(prev!==undefined)grid.children[prev].classList.remove('lit');
+      grid.children[i].classList.add('lit');
+      out.textContent=describe(i);prev=i;
+    }
+    function select(i){
+      grid.children[selected].tabIndex=-1;
+      selected=i;
+      heatSelection.set(level.key,i);
+      grid.children[i].tabIndex=0;
+      show(i);
+    }
+    for(const [i,n] of values.entries()){
+      const cell=document.createElement('button');
+      cell.textContent=i;cell.tabIndex=-1;
+      cell.setAttribute('aria-label',describe(i));
+      if(n){
+        const power=Math.log1p(n)/Math.log1p(peak);
+        cell.style.background='hsl(262 65% '+(23+56*power)+'%)';
+        cell.style.color=power>.68?'#100c1e':'#f6efff';
+      }
+      cell.onpointerenter=()=>show(i);
+      cell.onfocus=cell.onclick=()=>select(i);
+      cell.onkeydown=e=>{
+        const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+        const delta={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols,Home:-i,End:99-i}[e.key];
+        if(delta==null)return;
+        e.preventDefault();grid.children[Math.min(99,Math.max(0,i+delta))].focus();
+      };
+      grid.append(cell);
+    }
+    grid.onpointerleave=()=>show(selected);
+    section.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>select(+b.dataset.p));
+    select(selected);
+  }
   function overview(level){
     const t=level.totals, best=t.bestResult;
     const counted=Math.max(t.datedAttempts,t.attempts-(t.cheatedSkipped||0));
@@ -329,12 +401,15 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
     const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
-    const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+stat('Плейтайм',formatSpan(t.playtimeNs),'Включая время после смерти')+
+    const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+(t.versions?.length?'<div><button id="playtime" aria-haspopup="dialog"><small>Плейтайм</small><strong>'+formatSpan(t.playtimeNs)+'</strong><small>По версиям ↗</small></button></div>':stat('Плейтайм',formatSpan(t.playtimeNs),'Включая время после смерти'))+
       stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
       stat('Рекорд с 0%',pct(t.bestFromZeroUnits))+
       stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
+    drawDeaths(level);
+    if($('playtime'))$('playtime').onclick=()=>timeBreakdown(level);
+    if($('timeDialog').open&&t.versions?.length)timeBreakdown(level);
   }
   const profile={url:'https://demonlist.org/profile/31976',goals:['Plasma Pulse Finale','BloodLust','Arctic Lights']};
   const personal={name:'Auditory Breaker',id:1867,placement:760};

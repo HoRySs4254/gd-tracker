@@ -258,3 +258,35 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
  }
 }
 @media(prefers-reduced-motion:reduce){#floaters,.orbit{transition:none}}
+
+#playtime{padding:0;text-align:left;width:100%;line-height:inherit}
+#playtime:hover{background:none;color:var(--violet)}
+#playtime small:last-child,#timeLevel{color:var(--violet)}
+#timeDialog{width:min(610px,95vw);padding:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+#timeDialog h2{margin-top:3px}
+#timeDialog button{font-size:23px;padding:2px 10px;color:var(--muted)}
+#timeDialog table{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}
+#timeDialog :is(td,th){text-align:right;padding:12px 4px;border-bottom:1px solid var(--line);font-weight:400}
+#timeDialog th:first-child{text-align:left;width:27%}
+#timeDialog th small{display:block;font-size:12px}
+#timeDialog thead th{color:#c3becf;font-size:13px;line-height:1.25;vertical-align:bottom}
+#timeDialog tfoot :is(th,td){color:#dccaff;font-weight:600;border:0}
+#timeDialog p{color:var(--muted);font-size:13px;margin:10px 0 0}
+#timeDialog tbody td:nth-child(2){font-weight:600}
+@media(max-width:540px){#timeDialog{padding:15px 10px}#timeDialog table{font-size:12px}#timeDialog :is(th,td){padding:10px 1px}#timeDialog thead th,#timeDialog th small{font-size:11px}#timeDialog h2{font-size:18px}}
+@media(prefers-reduced-motion:no-preference){#timeDialog[open]{animation:rise .2s ease-out}}
+
+.heat{border-top:1px solid var(--line);margin-top:32px;padding-top:24px}
+.heatHead,.heatInfo,.heatFoot,.heatInfo>div,.heatFoot small{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.heatHead,.heatInfo,.heatFoot{justify-content:space-between}
+.heatInfo{margin:16px 0;font-size:13px;color:var(--muted)}
+.heatInfo button{padding:5px 9px;background:#262133;color:#d9c6ff;font-size:13px}
+.heatInfo button:hover{background:#403055}
+.heatInfo button span{margin-left:5px;color:#c4bdce}
+.heatInfo output{color:#e1d3ff;font-size:15px;font-weight:600}
+.heatGrid{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:5px}
+.heatGrid button{border-radius:6px;padding:0;height:35px;font-size:13px;background:#1e1d25;color:#96919f}
+.heatGrid .lit{outline:2px solid #e6d9ff;outline-offset:1px}
+.heatFoot{margin-top:15px}
+.heatFoot i{width:80px;height:7px;border-radius:4px;background:linear-gradient(90deg,#1e1d25,#552ea6,#bd9cfe)}
+@media(max-width:780px){.heatGrid{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.heatGrid button{height:31px;font-size:12px}.heatInfo>div{gap:5px}.heatInfo button{padding:5px}.heatInfo button span{margin-left:1px}.heatFoot small{font-size:12px}}
