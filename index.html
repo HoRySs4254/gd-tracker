@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GD tracker · HoRySs</title><link rel="icon" href="favicon.svg?v=4"><link rel="stylesheet" href="styles.css?v=37">
+<title>GD tracker · HoRySs</title><link rel="icon" href="favicon.svg?v=4"><link rel="stylesheet" href="styles.css?v=38">
 </head><body>
-<header><nav><a class="brand" href="./" aria-label="GD tracker · Главная"><img src="favicon.svg?v=4" width="30" height="30" alt=""><b>GD tracker</b></a><a href="./" id="backHome" hidden>Главная</a><div class="space"></div><div class="picker" id="picker" hidden><span>Уровни</span><select id="level" aria-label="Уровень"></select></div><small hidden id="status" role="status">Загрузка…</small><button id="refresh" aria-label="Обновить" title="Обновить"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 0l1 3M4 13l1 3a8 8 0 0 0 14 0"/></svg></button></nav></header>
+<header><nav><a class="brand" href="./" aria-label="GD tracker · Главная"><img src="favicon.svg?v=4" width="30" height="30" alt=""><b>GD tracker</b></a><span id="author"><img src="icons/cube.png" alt="">HoRySs</span><a href="./" id="backHome" hidden>Главная</a><div class="space"></div><div class="picker" id="picker" hidden><span>Уровни</span><select id="level" aria-label="Уровень"></select></div><small hidden id="status" role="status">Загрузка…</small><button id="refresh" aria-label="Обновить" title="Обновить"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 0l1 3M4 13l1 3a8 8 0 0 0 14 0"/></svg></button></nav></header>
 <main>
 <p id="error" hidden role="alert"></p>
 <section id="home">
 <div class="intro">
-<div><h1>HoRySs</h1><a id="profile" hidden target="_blank" rel="noopener noreferrer">Global Demonlist ↗</a></div>
+<div><h1>HoRySs</h1><div id="presence" role="status">Загрузка…</div><a id="profile" hidden target="_blank" rel="noopener noreferrer">Global Demonlist ↗</a></div>
 <div class="streak" title="Больше 30 минут за день суммарно по опубликованным уровням">
-<strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6-7 7-7 13a7 7 0 0 0 14 0c0-3-1-5-3-7 0 2-1 3-2 3 1-4-1-7-2-9Z"/></svg><span id="consecutive">—</span></strong>
+<strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6-7 7-7 13a7 7 0 0 0 14 0c0-3-1-5-3-7 0 2-1 3-2 3 1-4-1-7-2-9Z"/><path class="core" d="M12 12Q4 21 12 21Q19 21 12 12"/></svg><span id="consecutive">—</span></strong>
 <small id="bestSeries"></small></div></div>
 <div class="plans"><section><h2>Ближайшие цели</h2><ol id="goals"></ol></section>
 <section><h2>Топ-5 хардестов</h2><ol id="hardest"></ol></section></div>
@@ -52,6 +52,6 @@
   <div class="orbit left"><img alt="" src="icons/cube.png"><img alt="" src="icons/ship.png"><img alt="" src="icons/robot.png"></div>
   <div class="orbit right"><img alt="" src="icons/wave.png"><img alt="" src="icons/ball.png"><img alt="" src="icons/spider.png"></div>
 </div>
-<script src="app.js?v=34"></script></body></html>
+<script src="app.js?v=38"></script></body></html>
 
 

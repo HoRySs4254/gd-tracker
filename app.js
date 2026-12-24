@@ -338,8 +338,18 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     rows();
   }
 
+  const minutes=()=>state.snapshot?.dayMinutes??30;
+  const countsDay=d=>d.playtimeNs>minutes()*60e9;
+  function presence(){
+    const p=state.snapshot?.presence,el=$('presence');
+    const online=p&&Date.now()/1000-p.at<300;
+    const level=online&&state.analysis.get(p.level);
+    el.classList.toggle('online',!!online);
+    el.textContent=!state.snapshot?'Нет данных':online?'В GD'+(level?' · '+level.name:''):'Не в сети';
+    el.title=p?'Последний сигнал · '+formatDateTime(p.at):'Нет свежего сигнала';
+  }
   function streaks(days,today){
-    const dates=days.filter(d=>d.playtimeNs>1800e9).map(d=>d.dayKey).sort();
+    const dates=days.filter(countsDay).map(d=>d.dayKey).sort();
     let last=null,length=0,best=0;
     for(const date of dates){
       length=last&&addDaysKey(last,1)===date?length+1:1;
@@ -569,13 +579,19 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const covered=c.steps.at(-1)?.[1]||0;
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
-    const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+'</section>';
+    const keepOpen=$('milestones')&&!$('milestones').hidden&&$('milestones').dataset.level===level.key;
+    const milestones=t.milestones?.length?'<div class="milestones"><button id="historyToggle" aria-expanded="'+!!keepOpen+'" aria-controls="milestones">История закрытия</button><div id="milestones" data-level="'+esc(level.key)+'" '+(keepOpen?'':'hidden')+'>'+t.milestones.map(m=>'<div class="milestone"><b>В '+quantity(m.steps.length,'ран','рана','ранов')+'</b><time>'+esc(formatDayShort(m.day))+'</time><small>'+m.steps.map(([a,b])=>run(a,b,1)).join(' · ')+'</small></div>').join('')+'</div></div>':'';
+    const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+milestones+'</section>';
     const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+(t.versions?.length?'<div><button id="playtime" aria-haspopup="dialog"><small>Плейтайм</small><strong>'+formatSpan(t.playtimeNs)+'</strong><small>По версиям ↗</small></button></div>':stat('Плейтайм',formatSpan(t.playtimeNs),'Включая время после смерти'))+
       stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
       (t.records?'<div><button id="recordButton" aria-haspopup="dialog"><small>Рекорд с 0%</small><strong>'+pct(t.bestFromZeroUnits)+'</strong><small>История рекордов ↗</small></button></div>':stat('Рекорд с 0%',pct(t.bestFromZeroUnits)))+
-      stat('Игровые дни',dayCount(streak.days),'Больше 30 мин за день')+
+      stat('Игровые дни',dayCount(streak.days),'Больше '+minutes()+' мин за день')+
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
+    if($('historyToggle'))$('historyToggle').onclick=()=>{
+      const list=$('milestones');list.hidden=!list.hidden;
+      $('historyToggle').setAttribute('aria-expanded',String(!list.hidden));
+    };
     revealFacts(level,counted,streak);
     drawDeaths(level);
     if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
@@ -673,6 +689,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       map.set(d.dayKey,(map.get(d.dayKey)||0)+d.playtimeNs);
     }
     const series=streaks([...map].map(([dayKey,playtimeNs])=>({dayKey,playtimeNs})),playerDate());
+    const flame=$('consecutive').closest('.streak');
+    flame.title='Больше '+minutes()+' мин за день суммарно по опубликованным уровням';
+    flame.dataset.heat=[1,3,7,14,30].filter(n=>series.current>=n).length;
     $('consecutive').textContent=dayCount(series.current)+' подряд';
     $('bestSeries').textContent='Лучшая серия · '+dayCount(series.best);
     if(profile.url){$('profile').href=profile.url;$('profile').hidden=false}
@@ -864,6 +883,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const [page,id]=getRoute();
     const target=id?list.find(l=>encodeURIComponent(l.key)===id):state.analysis.get(current)||list[0];
     const home=!target||!['days','level'].includes(page);
+    $('author').hidden=!home;
+    presence();
     $('home').hidden=!home;
     $('picker').hidden=$('backHome').hidden=$('view').hidden=home;
     $('status').hidden=true;
@@ -879,18 +900,18 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     showCompletion(active);
     banner(active);
     const allDays=[...active.days.values()];
-    const regular=allDays.filter(d=>d.playtimeNs>=1800e9);
+    const regular=allDays.filter(countsDay);
     const shortCount=allDays.length-regular.length;
     const days=(showShort?allDays:regular).sort((a,b)=>b.dayKey.localeCompare(a.dayKey));
     const toggle=$('shortDays');
     toggle.hidden=!shortCount;
-    toggle.title=(showShort?'Скрыть':'Показать')+' дни короче 30 мин ('+shortCount+')';
+    toggle.title=(showShort?'Скрыть':'Показать')+' дни до '+minutes()+' мин включительно ('+shortCount+')';
     toggle.setAttribute('aria-label',toggle.title);
     toggle.setAttribute('aria-expanded',String(showShort));
     $('count').textContent=days.length;
     $('order').textContent=ascending?'Сначала старые ↑':'Сначала новые ↓';
     if(ascending)days.reverse();
-    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Лучшие раны за день</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм был меньше 30 минут.':'Пока нет записей')+'</p>';
+    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Лучшие раны за день</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм не превысил '+minutes()+' мин.':'Пока нет записей')+'</p>';
     $('more').hidden=showShort||days.length<=limit;
     $('history').querySelectorAll('details').forEach(el=>{
       if(el.open)details(el);
@@ -918,7 +939,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     },{rootMargin:'0px 0px -5% 0px'});
     observer.observe(results);
   }
-  function poll(){if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
+  function poll(){presence();if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
   const artwork=$('floaters');

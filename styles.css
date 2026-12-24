@@ -381,3 +381,28 @@ summary.row{padding-block:10px}
 .searched::before,.searched::after{content:"";position:absolute;top:-4px;width:2px;height:14px;background:white;border-radius:2px}
 .searched::before{left:-1px}
 .searched::after{right:-1px}
+
+#author{display:flex;align-items:center;gap:8px;border-left:1px solid var(--line);padding-left:12px;color:var(--violet);font-weight:600}
+#author img{width:28px;height:28px;object-fit:contain;transform:rotate(-9deg)}
+#presence{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted);margin:7px 0}
+#presence:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+#presence.online{color:#86e6be}
+.streak{--flame:#797687;--size:.85;--halo:0px}
+.streak[data-heat="1"]{--flame:#bc9aff;--size:1}
+.streak[data-heat="2"]{--flame:#f58bd4;--size:1.08;--halo:2px}
+.streak[data-heat="3"]{--flame:#ff725a;--size:1.16;--halo:3px}
+.streak[data-heat="4"]{--flame:#ff9e38;--size:1.23;--halo:4px}
+.streak[data-heat="5"]{--flame:#ffcf51;--size:1.32;--halo:6px}
+.streak svg{fill:var(--flame);width:calc(1.16em * var(--size));filter:drop-shadow(0 0 var(--halo) var(--flame))}
+.streak .core{fill:#fff4ce;opacity:.85}
+.streak[data-heat="0"] .core{opacity:0}
+@media(prefers-reduced-motion:no-preference){.streak:not([data-heat="0"]) svg{animation:flicker 2s ease-in-out infinite alternate;transform-origin:bottom}}
+@keyframes flicker{to{transform:scale(.97,1.07) rotate(3deg)}}
+.milestones{border-top:1px solid #ffffff16;margin-top:18px;padding-top:10px}
+#historyToggle{color:var(--violet);padding:5px 0;display:flex;align-items:center;gap:10px}
+#historyToggle:after{content:"⌄"}
+#historyToggle[aria-expanded=true]:after{transform:rotate(180deg)}
+.milestone{display:grid;grid-template-columns:90px 125px 1fr;gap:8px;padding:10px 0;align-items:baseline}
+.milestone b{color:#e3d5ff}.milestone time{font-size:13px;color:var(--muted)}
+.milestone small{font-size:14px;color:var(--ink)}
+@media(max-width:720px){.milestone{grid-template-columns:1fr auto}.milestone small{grid-column:1/-1}#presence{font-size:12px}}
