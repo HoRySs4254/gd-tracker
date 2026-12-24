@@ -494,7 +494,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const days=(showShort?allDays:regular).sort((a,b)=>b.dayKey.localeCompare(a.dayKey));
     const toggle=$('shortDays');
     toggle.hidden=!shortCount;
-    toggle.textContent=(showShort?'Скрыть':'Показать')+' дни короче 30 мин ('+shortCount+')';
+    toggle.title=(showShort?'Скрыть':'Показать')+' дни короче 30 мин ('+shortCount+')';
+    toggle.setAttribute('aria-label',toggle.title);
     toggle.setAttribute('aria-expanded',String(showShort));
     $('count').textContent=days.length;
     $('order').textContent=ascending?'Сначала старые ↑':'Сначала новые ↓';
