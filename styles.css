@@ -179,3 +179,46 @@ button,summary,.picker,#title a,#rank{transition:background-color .18s,color .18
 #shortDays[aria-expanded=true] .slash{display:none}
 #daily .section{flex-wrap:wrap}
 @media(max-width:650px){#daily .section{gap:6px}#daily h2{font-size:16px}#order{padding:7px 0}}
+
+.brand,#backHome,#profile,.plans a,.levelCard{text-decoration:none;color:inherit}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap}
+#backHome{font-size:14px;color:var(--muted);padding-left:16px;border-left:1px solid var(--line)}
+#backHome:hover,.plans a:hover,#profile:hover{color:white}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:18px;position:relative;padding:clamp(38px,6vw,72px) 0}
+.intro:before{content:"";position:absolute;inset:0 calc(50% - 50vw);z-index:-1;background:radial-gradient(ellipse at 48% -15%,#44257085,transparent 72%)}
+.intro:after{content:"";position:absolute;inset:0 12%;z-index:-1;background:repeating-radial-gradient(ellipse at 62% -110%,transparent 0 12px,#ba92ff30 13px,transparent 14px 18px);mask-image:radial-gradient(ellipse at 50% 24%,black,transparent 67%);transform:skewX(-19deg)}
+.intro h1{font-size:clamp(40px,6vw,68px);letter-spacing:-.055em;font-weight:700;line-height:1.13}
+#profile{display:inline-block;color:var(--violet);margin-top:9px;font-size:14px}
+.streak{text-align:right}
+.streak strong{display:flex;align-items:center;gap:8px;font-size:clamp(19px,2.4vw,27px);letter-spacing:-.035em;font-weight:600}
+.streak svg{width:1.16em;fill:var(--violet)}
+.streak small{display:block;margin-top:6px}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:8%;padding-bottom:32px}
+.plans ol{list-style:none;padding:0;margin:13px 0 0;counter-reset:place}
+.plans li{display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.plans li:before{content:counter(place,decimal-leading-zero);counter-increment:place;color:var(--muted);font-size:13px}
+#goals li:before{content:"";width:8px;height:8px;border:1.5px solid var(--violet);border-radius:50%;margin:0 3px}
+#hardest li:first-child:before,.plans a{color:var(--violet)}
+.plans .blank:before,#goals .blank:before{display:none}
+.blank{font-size:14px;color:var(--muted)}
+.categories{display:flex;gap:8px;border-bottom:1px solid var(--line);margin:8px 0 20px}
+.categories button{font-size:16px;padding:12px 4px;margin-right:14px;color:var(--muted);border-radius:0;border-bottom:2px solid transparent;font-weight:600}
+.categories button:hover{background:none;color:white}
+.categories [aria-pressed=true]{color:var(--violet);border-color:currentColor}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.levelCard{position:relative;isolation:isolate;overflow:hidden;border:1px solid #ffffff20;background:linear-gradient(120deg,#302343,#191722);border-radius:16px;min-height:158px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;transition:border-color .2s,transform .2s}
+.levelCard img,.levelCard:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.levelCard:before{content:"";z-index:-1;background:linear-gradient(180deg,#100e1722,#100e17ee),linear-gradient(95deg,#100e1766,transparent)}
+.levelCard b{font-size:23px;letter-spacing:-.03em;line-height:1.22;overflow-wrap:anywhere}
+.levelCard small{color:#e2dbee;margin-top:6px}
+.levelCard:after{content:"↗";position:absolute;right:17px;top:11px;font-size:20px;text-shadow:0 1px 5px #000}
+.levelCard:hover{border-color:var(--violet)}
+@media(prefers-reduced-motion:no-preference){.levelCard:hover{transform:translateY(-3px)}.levelCard,#home{animation:rise .3s ease-out}}
+@media(max-width:640px){.plans,#cards{grid-template-columns:1fr;gap:20px}.intro{gap:6px}.streak strong{font-size:17px;gap:4px}.intro h1{font-size:36px}.streak small,#profile{font-size:12px}.plans{padding-bottom:15px}.levelCard{min-height:138px}#backHome{padding:0;border:0;font-size:12px}.brand{gap:5px}.brand img{width:24px;height:24px}nav{gap:7px}}
+@media(max-width:390px){nav:has(#backHome:not([hidden])) .brand b{display:none}.intro{flex-wrap:wrap}}
+
+#hardest a:not(.place){color:inherit}
+#hardest .place{margin-left:auto;font-size:13px;color:var(--muted)}
+#hardest a:hover,#goals a:hover{color:var(--violet);text-decoration:underline;text-underline-offset:4px}
+#goals li{font-size:17px}
+#cards .blank{grid-column:1/-1}

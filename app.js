@@ -336,7 +336,88 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
   }
-  let full=location.hash==='#level';
+  const profile={url:'https://demonlist.org/profile/31976',goals:['Plasma Pulse Finale','BloodLust','Arctic Lights']};
+  const personal={name:'Auditory Breaker',id:1867,placement:760};
+  const fallbackTop=['Yatagarasu','Sonic Wave','Quantum Processing','Black Blizzard','Auditory Breaker'];
+  let top=fallbackTop.map(name=>({name})),lastTop=0,loadingTop=false;
+  function paintTop(){
+    $('hardest').innerHTML=top.map(({name,placement,video_url})=>{
+      const video=typeof video_url==='string'&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(video_url);
+      const title=video?'<a target="_blank" rel="noopener noreferrer" href="'+esc(video_url)+'">'+esc(name)+'</a>':esc(name);
+      const rank=Number.isSafeInteger(placement)?'<a class="place" title="Global Demonlist" target="_blank" rel="noopener noreferrer" href="https://demonlist.org/classic/'+placement+'">#'+placement+'</a>':'';
+      return '<li>'+title+rank+'</li>';
+    }).join('');
+  }
+  async function updateTop(force=false){
+    if(loadingTop||(!force&&Date.now()-lastTop<900000))return;
+    loadingTop=true;
+    try{
+      const [res,extra]=await Promise.all([
+        fetch('https://api.demonlist.org/user/get?id=31976',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)}),
+        getDemon(51791710)
+      ]);
+      if(!res.ok)return;
+      const {data}=await res.json();
+      if(data?.username?.toLowerCase()!=='horyss'||!data.levels)return;
+      const records=['main','extended','advanced','unbounded','verified'].flatMap(k=>Array.isArray(data.levels[k])?data.levels[k]:[]);
+      const unique=new Map(records.filter(r=>r?.name&&Number.isSafeInteger(r.placement)&&r.placement>0).map(r=>[r.id,r]));
+      if(!unique.has(personal.id))unique.set(personal.id,{...personal,placement:extra?.placement||personal.placement});
+      if(unique.size<5)return;
+      top=[...unique.values()].sort((a,b)=>a.placement-b.placement).slice(0,5);
+      lastTop=Date.now();
+      paintTop();
+    }catch{/* Keep the personal list during a GDL outage. */}
+    finally{loadingTop=false}
+  }
+  const getRoute=()=>location.hash.slice(1).split('/');
+  let full=getRoute()[0]==='level';
+  const linkTo=l=>'#level/'+encodeURIComponent(l.key);
+  let completed=false;
+  function showHome(list){
+    document.title='HoRySs · GD tracker';
+    const map=new Map();
+    for(const l of list)for(const d of l.days.values()){
+      map.set(d.dayKey,(map.get(d.dayKey)||0)+d.playtimeNs);
+    }
+    const series=streaks([...map].map(([dayKey,playtimeNs])=>({dayKey,playtimeNs})),playerDate());
+    $('consecutive').textContent=dayCount(series.current)+' подряд';
+    $('bestSeries').textContent='Лучшая серия · '+dayCount(series.best);
+    if(profile.url){$('profile').href=profile.url;$('profile').hidden=false}
+    const lookup=name=>list.find(x=>x.name.toLowerCase()===name.toLowerCase());
+    const goals=Array.isArray(state.snapshot?.goals)?state.snapshot.goals:profile.goals;
+    $('goals').innerHTML=goals.map(name=>{
+      const level=lookup(name);
+      return '<li>'+(level?'<a href="'+linkTo(level)+'">'+esc(name)+'</a>':esc(name))+'</li>';
+    }).join('')||'<li class="blank">Список пока пуст</li>';
+    paintTop();updateTop();
+    $('playing').setAttribute('aria-pressed',String(!completed));
+    $('finished').setAttribute('aria-pressed',String(completed));
+    const selected=list.filter(l=>(l.totals.bestFromZeroUnits>=100*UNITS)===completed);
+    const cards=$('cards');
+    cards.replaceChildren();
+    for(const level of selected){
+      const a=document.createElement('a');
+      a.className='levelCard';a.href=linkTo(level);
+      a.innerHTML='<b>'+esc(level.name)+'</b><small>'+pct(level.totals.bestFromZeroUnits)+' с нуля · '+formatSpan(level.totals.playtimeNs)+'</small>';
+      cards.append(a);
+      cardCover(a,level);
+    }
+    if(!selected.length)cards.innerHTML='<p class="blank">'+(completed?'Пока нет пройденных уровней со статистикой.':'Пока нет уровней в процессе.')+'</p>';
+  }
+  async function cardCover(a,level){
+    for(const url of coverSources(level)){
+      const img=await loadCover(url);
+      if(!a.isConnected)return;
+      if(img){a.prepend(img);return}
+    }
+    const info=await getDemon(level.gdId);
+    if(!info||!a.isConnected)return;
+    const img=await loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp');
+    if(img&&a.isConnected)a.prepend(img);
+  }
+  $('playing').onclick=()=>{completed=false;showHome([...state.analysis.values()])};
+  $('finished').onclick=()=>{completed=true;showHome([...state.analysis.values()])};
+
   function switchTab(value){
     full=value;
     $('daily').hidden=full;
@@ -346,7 +427,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(active&&full)overview(active);
   }
   function pickTab(value){
-    history.replaceState(null,'',value?'#level':'#days');
+    history.replaceState(null,'',(value?'#level/':'#days/')+encodeURIComponent(current));
     switchTab(value);
   }
   $('dayTab').onclick=()=>pickTab(false);
@@ -358,7 +439,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       $(full?'levelTab':'dayTab').focus();
     }
   };
-  window.addEventListener('hashchange',()=>switchTab(location.hash==='#level'));
+  window.addEventListener('hashchange',()=>{
+    showShort=false;full=getRoute()[0]==='level';reset();window.scrollTo(0,0);
+  });
   switchTab(full);
 
   const demonCache=new Map();
@@ -482,12 +565,19 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function render(){
     renderStatus();
     const list=[...state.analysis.values()];
-    $('view').hidden=!list.length;
-    $('status').hidden=list.length>0;$('level').disabled=!list.length;
-    if(!list.length){if(!state.error)$('status').textContent='Нет опубликованных уровней';return}
-    active=state.analysis.get(current)||list[0];
+    const [page,id]=getRoute();
+    const target=id?list.find(l=>encodeURIComponent(l.key)===id):state.analysis.get(current)||list[0];
+    const home=!target||!['days','level'].includes(page);
+    $('home').hidden=!home;
+    $('picker').hidden=$('backHome').hidden=$('view').hidden=home;
+    $('status').hidden=true;
+    if(home){
+      active=null;bannerKey='';showHome(list);return;
+    }
+    active=target;
     current=active.key;
-    if(full)overview(active);
+    writeStorage('gd.level',current);
+    switchTab(page==='level');
     $('level').replaceChildren(...list.map(l=>new Option(l.name,l.key,false,l===active)));
     banner(active);
     const allDays=[...active.days.values()];
@@ -515,11 +605,11 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
 
   }
   function reset(){opened.clear();limit=12;render()}
-  $('level').onchange=e=>{current=e.target.value;showShort=false;writeStorage('gd.level',current);reset();window.scrollTo({top:0,behavior:motion()})};
+  $('level').onchange=e=>{location.hash=(full?'level/':'days/')+encodeURIComponent(e.target.value)};
   $('shortDays').onclick=()=>{showShort=!showShort;render()};
   $('order').onclick=()=>{ascending=!ascending;reset()};
   $('more').onclick=()=>{limit+=12;render()};
-  $('refresh').onclick=()=>refresh(true);
+  $('refresh').onclick=()=>{if(!active)updateTop(true);refresh(true)};
   const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
   $('down').onclick=()=>$('results').scrollIntoView({behavior:motion()});
   if('IntersectionObserver' in window && motion()==='smooth'){
@@ -530,7 +620,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     },{rootMargin:'0px 0px -5% 0px'});
     observer.observe(results);
   }
-  function poll(){if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
+  function poll(){if(!active&&!document.hidden)updateTop();if(active&&!document.hidden&&state.autoRefresh)banner(active);if(full&&active&&!document.hidden)overview(active);if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
   document.addEventListener('visibilitychange',poll);
   refresh(false);
