@@ -233,7 +233,7 @@ details[open] .detail{animation:rise .28s ease-out}
 .plans{gap:4%}
 .plans ol{display:grid;gap:8px}
 .plans li:not(.blank){position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:#211e2c;border:1px solid #ffffff15;min-height:96px;font-size:18px;padding:0 15px;gap:12px;color:#fff;text-shadow:0 1px 5px #080611}
-#hardest li:before{width:16px;text-align:center;font-size:15px;font-weight:600}
+#hardest li:before{content:attr(data-rank);width:16px;text-align:center;font-size:15px;font-weight:600}
 .plans li img,.plans li:not(.blank):after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-2}
 .plans li:not(.blank):after{content:"";z-index:-1;background:linear-gradient(90deg,#0e0b19eb 0%,#110e1bd1 32%,#0f0b1852 76%,#100c1bc2)}
 .plans li:before{color:#e2d5ff;flex:none}

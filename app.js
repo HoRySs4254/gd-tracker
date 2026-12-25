@@ -817,21 +817,46 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         const tag=document.createElement('span');tag.className='place';tag.textContent=entry.difficulty||level.difficulty;li.append(tag);
       }
     });
+    return {li,request};
   }
   function paintTop(){
     const parent=$('hardest');parent.replaceChildren();
     const seen=new Set();
     const order=['Auto','Easy','Normal','Hard','Harder','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon'];
     const extra=[...state.analysis.values()].filter(isComplete).sort((a,b)=>
-      order.indexOf(b.difficulty)-order.indexOf(a.difficulty)||b.totals.attempts-a.totals.attempts);
+      order.indexOf(b.difficulty)-order.indexOf(a.difficulty));
+    const rows=[];
+    function numberRows(){
+      let rank=0,previous='';
+      for(const row of rows){
+        const group=row.placement?'':row.difficulty;
+        if(!group||group!==previous)rank++;
+        row.li.dataset.rank=String(rank);
+        row.li.value=rank;
+        previous=group;
+      }
+    }
     for(const entry of [...top,...extra]){
       const key=norm(entry.name);
       if(seen.has(key))continue;
       seen.add(key);
-      planRow(parent,entry.key?{name:entry.name,id:entry.gdId,difficulty:entry.difficulty}:entry.name,entry.placement);
+      const {li,request}=planRow(parent,entry.key?{name:entry.name,id:entry.gdId,difficulty:entry.difficulty}:entry.name,entry.placement);
+      rows.push({li,request,placement:entry.placement,difficulty:entry.difficulty});
       if(seen.size===5)break;
     }
     parent.parentElement.hidden=!seen.size;
+    numberRows();
+    // A tracked completion can have a GDL rank even without a linked GDL account.
+    Promise.all(rows.map(async row=>{
+      if(!row.placement)row.placement=(await row.request)?.placement;
+    })).then(()=>{
+      if(!rows.length||rows[0].li.parentElement!==parent)return;
+      rows.sort((a,b)=>(a.placement||Infinity)-(b.placement||Infinity));
+      numberRows();
+      rows.forEach(({li},i)=>{
+        if(parent.children[i]!==li)parent.insertBefore(li,parent.children[i]);
+      });
+    });
   }
   async function updateTop(force=false){
     if(!profile.url||loadingTop===profile.url||(!force&&Date.now()-lastTop<900000))return;
