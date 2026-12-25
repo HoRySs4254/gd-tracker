@@ -15,6 +15,7 @@ async function rpc(method,args={}){
 }
 window.addEventListener('hashchange',()=>{if(player!==accountName())location.reload()});
 const el=id=>document.getElementById(id);
+el('author').hidden=false;
 if(!player){
  el('welcome').hidden=false;el('refresh').hidden=true;
  el('findPlayer').hidden=!trackerConfig.api;
@@ -25,7 +26,7 @@ if(!player){
  }).catch(()=>{});
  return;
 }
-el('floaters').hidden=!owner;
+el('floaters').hidden=false;
 el('backHome').href=prefix;el('backHome').textContent='Профиль';
 document.querySelector('.intro h1').textContent=player;
 const UNITS=1e6,TOP_SUB_RUNS=5;
@@ -328,7 +329,14 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const label=date.getDate()+' '+MONTHS_SHORT[date.getMonth()]+(date.getFullYear()===new Date().getFullYear()?'':" ’"+String(date.getFullYear()).slice(-2));
     const repeat=r?r.endStats.filter(e=>pct(e.endUnits)===pct(r.bestEnd)).reduce((n,e)=>n+e.count,0):0;
     const range=runLines(d.top??(r?[[r.startUnits,r.bestEnd,repeat]]:[]),d)||'—';
-    return '<details '+(marked?'class="pbDay" ':'')+'data-day="'+d.dayKey+'" '+(opened.has(d.dayKey)?'open':'')+'><summary class="row"><span class="date">'+label+'<small>'+WEEKDAYS_SHORT[date.getDay()]+'</small>'+badge+'</span><span>'+number(d.attempts)+'</span><span>'+formatSpan(d.playtimeNs)+'</span><span class="zero">'+pct(d.dayFromZeroUnits)+'</span><span class="topRuns">'+range+'</span></summary><div class="detail"></div></details>';
+    return `<details class="${marked?'pbDay':''}" data-day="${d.dayKey}" ${opened.has(d.dayKey)?'open':''}>
+      <summary class="row">
+        <span class="date"><small>${WEEKDAYS_SHORT[date.getDay()]}</small>${label}${badge}</span>
+        <span><small>Попытки</small>${number(d.attempts)}</span>
+        <span><small>Плейтайм</small>${formatSpan(d.playtimeNs)}</span>
+        <span class="zero"><small>С нуля</small>${pct(d.dayFromZeroUnits)}</span>
+        <span class="topRuns" aria-label="Лучшие раны за день">${range}</span>
+      </summary><div class="fold"><div class="detail"></div></div></details>`;
   }
   function details(el){
     const d=active.days.get(el.dataset.day);
@@ -580,7 +588,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     revealObserver.observe(facts);
   }
   function showCompletion(level){
-    const won=level.totals.bestFromZeroUnits>=100*UNITS;
+    const won=isComplete(level);
     const badge=$('victory');
     badge.hidden=!won;
     if(!won){badge.replaceChildren();return}
@@ -622,8 +630,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
     $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
     if($('historyToggle'))$('historyToggle').onclick=()=>{
-      const list=$('milestones');list.hidden=!list.hidden;
-      $('historyToggle').setAttribute('aria-expanded',String(!list.hidden));
+      const list=$('milestones'),show=$('historyToggle').getAttribute('aria-expanded')!=='true';
+      $('historyToggle').setAttribute('aria-expanded',String(show));
+      if(show)list.hidden=false;
+      slide(list,show,()=>list.hidden=!show);
     };
     revealFacts(level,counted,streak);
     if(Array.isArray(t.parts)&&t.parts.length&&t.parts.length<=100){
@@ -647,15 +657,19 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if($('timeDialog').open&&t.versions?.length)timeBreakdown(level);
   }
   const profile=owner?{url:'https://demonlist.org/profile/31976',goals:['Plasma Pulse Finale','BloodLust','Arctic Lights']}:{url:'',goals:[]};
-  const personal={name:'Auditory Breaker',id:1867,placement:760};
-  const fallbackTop=['Yatagarasu','Sonic Wave','Quantum Processing','Black Blizzard','Auditory Breaker'];
-  let top=(owner?fallbackTop:[]).map(name=>({name})),lastTop=0,loadingTop=false;
-  const showcases=new Map(Object.entries({
-    'plasma pulse finale':'7mziQwK1C4g','bloodlust':'pZlRHWuVDn4','arctic lights':'i96VZt3KnBo',
-    'yatagarasu':'vKXBWa2o3Dw','sonic wave':'ovuzGG96P20','quantum processing':'QlDrDWHqVso',
-    'black blizzard':'dApO4cKABN8','auditory breaker':'ohWu3rVLO64','erebus':'obo7J1tL-dk',
-    'astral divinity':'O-rZb7m4oPw','bloodbath':'VV0IccFXb0Q','athanatos':'RSF3w3QKQkc'
-  }));
+  let top=[],lastTop=0,loadingTop='';
+  function isComplete(l){return l.totals.completed??(l.totals.bestFromZeroUnits>=100*UNITS)}
+  function slide(box,show,done){
+    const previous=box.motion;
+    const start=previous?box.getBoundingClientRect().height:show?0:box.offsetHeight;
+    previous?.cancel();
+    if(calm.matches){done();return}
+    box.motion=box.animate([
+      {height:start+'px',opacity:start?1:0},
+      {height:(show?box.scrollHeight:0)+'px',opacity:show?1:0}
+    ],{duration:show?360:240,easing:'cubic-bezier(.22,.75,.22,1)'});
+    box.motion.onfinish=()=>{box.motion=null;done()};
+  }
   const goalIds=new Map([['plasma pulse finale',38655495],['bloodlust',42584142],['arctic lights',52919433]]);
   const norm=name=>name.trim().toLowerCase();
   const goalCache=new Map();
@@ -670,8 +684,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       if(!response.ok)return;
       const matches=(await response.json()).data.levels.filter(l=>norm(l.name)===key);
       if(matches.length!==1)return;
-      goalCache.set(key,{time:Date.now(),level:matches[0]});
-      return matches[0];
+      const info=await getDemon(matches[0].ingame_id)||matches[0];
+      goalCache.set(key,{time:Date.now(),level:info});
+      return info;
     }catch{return cached?.level}
   }
   function placeLink(li,n){
@@ -686,52 +701,48 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const key=norm(name);
     const level=[...state.analysis.values()].find(l=>entry.id?l.gdId===Number(entry.id):norm(l.name)===key);
     const manual=state.snapshot?.homeVideos?.[key];
-    const linked=level&&coverSources({showcase:level.showcase})[0]?.split('/')[4];
-    const id=(typeof manual==='string'&&/^[\w-]{11}$/.test(manual)&&manual)||linked||(owner&&parent.id==="hardest"&&showcases.get(key));
+    const showcase=typeof manual==='string'&&/^[\w-]{11}$/.test(manual)?'https://youtu.be/'+manual:level?.showcase;
     const li=document.createElement('li');
-    const label=document.createElement(id?'a':'span');
+    const label=document.createElement('a');
     label.textContent=name;label.className='planName';
     li.append(label);parent.append(li);
-    if(id){
-      label.href='https://www.youtube.com/watch?v='+id;
-      label.title='Смотреть шоукейс · '+name;
-      label.target='_blank';label.rel='noopener noreferrer';
-      cardCover(li,{showcase:label.href});
-    }
-    if(parent.id==='goals')goalInfo(key,entry.id?{gdId:Number(entry.id)}:level).then(info=>{
+    if(level){label.href=linkTo(level);label.title='Статистика · '+name}
+    const request=goalInfo(key,entry.id?{gdId:Number(entry.id)}:level);
+    cardCover(li,{bannerUrl:level?.bannerUrl,showcase},request);
+    request.then(info=>{
       if(!li.isConnected)return;
-      if(info)placeLink(li,info.placement);
+      if(!level){
+        const video=showcase||info?.verification?.video_url;
+        if(coverSources({showcase:video}).length){
+          label.href=video;label.target='_blank';label.rel='noopener noreferrer';
+        }
+      }
+      if(placement||info)placeLink(li,placement||info.placement);
       else if(entry.difficulty||level?.difficulty){
         const tag=document.createElement('span');tag.className='place';tag.textContent=entry.difficulty||level.difficulty;li.append(tag);
       }
-      if(!id&&info)loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp').then(img=>{if(img&&li.isConnected)li.prepend(img)});
     });
-    else placeLink(li,placement);
   }
   function paintTop(){
     const parent=$('hardest');parent.replaceChildren();
     for(const entry of top)planRow(parent,entry.name,entry.placement);
   }
   async function updateTop(force=false){
-    if(!profile.url||loadingTop||(!force&&Date.now()-lastTop<900000))return;
-    loadingTop=true;
+    if(!profile.url||loadingTop===profile.url||(!force&&Date.now()-lastTop<900000))return;
+    const url=loadingTop=profile.url;
     try{
-      const [res,extra]=await Promise.all([
-        fetch('https://api.demonlist.org/user/get?id='+profile.url.split('/').pop(),{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)}),
-        owner?getDemon(51791710):null
-      ]);
-      if(!res.ok)return;
+      const res=await fetch('https://api.demonlist.org/user/get?id='+url.split('/').pop(),{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)});
+      if(!res.ok)throw Error();
       const {data}=await res.json();
-      if((owner&&data?.username?.toLowerCase()!=='horyss')||!data?.levels)return;
+      if(url!==profile.url)return;
+      if(!data?.levels)throw Error();
       const records=['main','extended','advanced','unbounded','verified'].flatMap(k=>Array.isArray(data.levels[k])?data.levels[k]:[]);
       const unique=new Map(records.filter(r=>r?.name&&Number.isSafeInteger(r.placement)&&r.placement>0).map(r=>[r.id,r]));
-      if(owner&&!unique.has(personal.id))unique.set(personal.id,{...personal,placement:extra?.placement||personal.placement});
-      if(owner&&unique.size<5)return;
       top=[...unique.values()].sort((a,b)=>a.placement-b.placement).slice(0,5);
       lastTop=Date.now();
       paintTop();
-    }catch{/* Keep the personal list during a GDL outage. */}
-    finally{loadingTop=false}
+    }catch{if(!top.length&&url===profile.url)$('hardest').textContent='Не удалось загрузить GDL'}
+    finally{if(loadingTop===url)loadingTop=''}
   }
   const getRoute=()=>pathParts()[0]==='player'?pathParts().slice(2):pathParts();
   let full=getRoute()[0]==='level';
@@ -749,7 +760,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     flame.dataset.heat=[1,3,7,10,14,21,30].filter(n=>series.current>=n).length;
     $('consecutive').textContent=dayCount(series.current)+' подряд';
     $('bestSeries').textContent='Лучшая серия · '+dayCount(series.best);
-    if(!owner&&Number.isSafeInteger(state.snapshot?.gdl))profile.url='https://demonlist.org/profile/'+state.snapshot.gdl;
+    const gdl=state.snapshot?.gdl;
+    const url=Number.isSafeInteger(gdl)&&gdl>0?'https://demonlist.org/profile/'+gdl:'';
+    if(profile.url!==url){profile.url=url;lastTop=0;top=[]}
+    $('profile').hidden=!url;
     $('hardest').parentElement.hidden=!profile.url;
     if(profile.url){$('profile').href=profile.url;$('profile').hidden=false}
     const goals=Array.isArray(state.snapshot?.goals)?state.snapshot.goals:profile.goals;
@@ -762,7 +776,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function renderCards(list){
     $('playing').setAttribute('aria-pressed',String(!completed));
     $('finished').setAttribute('aria-pressed',String(completed));
-    const selected=list.filter(l=>(l.totals.bestFromZeroUnits>=100*UNITS)===completed);
+    const selected=list.filter(l=>isComplete(l)===completed);
     const cards=$('cards');
     cards.replaceChildren();
     for(const level of selected){
@@ -783,15 +797,22 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     if(!selected.length)cards.innerHTML='<p class="blank">'+(completed?'Пока нет пройденных уровней со статистикой.':'Пока нет уровней в процессе.')+'</p>';
   }
-  async function cardCover(a,level){
+  async function verificationCover(info){
+    for(const src of coverSources({showcase:info.verification?.video_url})){
+      const img=await loadCover(src);
+      if(img)return img;
+    }
+    return loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp');
+  }
+  async function cardCover(a,level,request){
     for(const url of coverSources(level)){
       const img=await loadCover(url);
       if(!a.isConnected)return;
       if(img){a.prepend(img);return}
     }
-    const info=await getDemon(level.gdId);
+    const info=await (request||getDemon(level.gdId));
     if(!info||!a.isConnected)return;
-    const img=await loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp');
+    const img=await verificationCover(info);
     if(img&&a.isConnected)a.prepend(img);
   }
   $('playing').onclick=()=>{completed=false;renderCards([...state.analysis.values()])};
@@ -948,7 +969,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     const data=await demon;
     if(token!==bannerKey)return;
-    const fallback=data&&await loadCover('https://thumbnails.demonlist.org/classic/'+data.id+'.webp');
+    const fallback=data&&await verificationCover(data);
     if(token!==bannerKey)return;
     if(!fallback){$('cover').replaceChildren();document.body.style.removeProperty('--level-accent');return}
     showCover(fallback);
@@ -1003,7 +1024,6 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const [page,id]=getRoute();
     const target=id?list.find(l=>encodeURIComponent(l.key)===id):state.analysis.get(current)||list[0];
     const home=!target||!['days','level'].includes(page);
-    $('author').hidden=!home||!owner;
     
     $('home').hidden=!home;
     $('picker').hidden=$('backHome').hidden=$('view').hidden=home;
@@ -1019,7 +1039,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     writeStorage('gd.level',current);
     switchTab(page==='level');
     $('level').replaceChildren(...list.map(l=>new Option(l.name,l.key,false,l===active)));
-    $('view').classList.toggle('cleared',active.totals.bestFromZeroUnits>=100*UNITS);
+    $('view').classList.toggle('cleared',isComplete(active));
     showCompletion(active);
     banner(active);
     const allDays=[...active.days.values()];
@@ -1034,10 +1054,21 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('count').textContent=days.length;
     $('order').textContent=ascending?'Сначала старые ↑':'Сначала новые ↓';
     if(ascending)days.reverse();
-    $('history').innerHTML=days.length?'<div class="row head"><span>Дата</span><span>Попытки</span><span>Плейтайм</span><span class="zero">С нуля</span><span>Лучшие раны за день</span></div>'+days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм не превысил '+minutes()+' мин.':'Пока нет записей')+'</p>';
+    $('history').innerHTML=days.length?days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм не превысил '+minutes()+' мин.':'Пока нет записей')+'</p>';
     $('more').hidden=showShort||days.length<=limit;
     $('history').querySelectorAll('details').forEach(el=>{
       if(el.open)details(el);
+      const panel=el.querySelector('.fold');
+      el.querySelector('summary').onclick=e=>{
+        e.preventDefault();
+        const show=!el.open||el.classList.contains('closing');
+        el.classList.toggle('closing',!show);
+        if(show){
+          el.open=true;
+          if(!panel.children.length)details(el);
+        }
+        slide(panel,show,()=>{el.open=show;el.classList.remove('closing')});
+      };
       el.ontoggle=()=>{
         if(!el.isConnected)return;
         if(el.open){opened.add(el.dataset.day);if(!el.querySelector('.detail').children.length)details(el)}
@@ -1084,6 +1115,12 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     artFrame=0;x=artX;y=artY;
     artwork.style.setProperty('--dx',x+'px');
     artwork.style.setProperty('--dy',y+'px');
+    const px=innerWidth*(.5+x/12),py=innerHeight*(.5+y/14);
+    for(const img of artwork.querySelectorAll('img')){
+      const b=img.getBoundingClientRect(),dx=b.left+b.width/2-px,dy=b.top+b.height/2-py;
+      const r=Math.max(1,Math.hypot(dx,dy)),push=24*Math.max(0,1-r/175)**2/r;
+      img.style.translate=`${dx*push}px ${dy*push}px`;
+    }
     });
   }
   window.addEventListener('pointermove',e=>{
@@ -1100,7 +1137,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       artwork.classList.toggle('below',scrollY>innerHeight*.72);
       const h=$('hero').offsetHeight||innerHeight;
       const t=calm.matches?0:Math.min(1,Math.max(0,scrollY/h));
-      $('cover').style.setProperty('--drop',Math.round(h*t*.58)+'px');
+      $('cover').style.setProperty('--drop',Math.round(h*t*.17)+'px');
       $('cover').style.setProperty('--fade',1-.65*t*t*(3-2*t));
     });
   }

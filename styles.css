@@ -1,4 +1,6 @@
-:root{color-scheme:dark;--bg:#101014;--ink:#f4f2f9;--muted:#a19daa;--line:#2a2931;--violet:#c3a5ff;--surface:#19191f;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+@font-face{font-family:Outfit;src:url(outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:Inter;src:url(inter.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0400-052F}
+:root{color-scheme:dark;--bg:#0d0e12;--ink:#f2f3fa;--muted:#adb0bf;--line:#2b2d36;--violet:#c3a5ff;--surface:#181a21;font:450 17px/1.5 Outfit,Inter,system-ui,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
@@ -471,6 +473,88 @@ body{isolation:isolate}
 
 @property --level-accent{syntax:"<color>";inherits:true;initial-value:#c3a5ff}
 #view,.sparks{--violet:var(--level-accent,#c3a5ff)}
+body{--violet:var(--level-accent,#c3a5ff);--edge:color-mix(in srgb,var(--violet) 17%,#1a1b22);--wash:color-mix(in srgb,var(--violet) 9%,#111218)}
+body:has(#view:not([hidden])){--bg:color-mix(in srgb,var(--violet) 6%,#090a0d);--surface:var(--wash)}
+body .sparks{background:radial-gradient(ellipse at 12% 32%,color-mix(in srgb,var(--violet) 8%,transparent),transparent 65%),radial-gradient(ellipse at 97% 86%,color-mix(in srgb,var(--violet) 6%,transparent),transparent 58%),var(--bg)}
+body header{background:color-mix(in srgb,var(--bg) 88%,transparent);border-color:var(--edge)}
+body nav{height:68px}
+nav .brand b{font-size:21px;font-weight:750}
+nav #author{font-size:16px}
+body h2,.plans h2{font-size:22px;letter-spacing:-.035em;font-weight:720}
+body .tabRow #tabs button,#findRuns,#daily #order{font-size:16px;font-weight:550}
+#view .facts{gap:12px}
+#view .facts>div,#view .track,#history details,body dialog{background:color-mix(in srgb,var(--violet) 5%,#14161c);border:1px solid var(--edge);border-radius:16px}
+#view .facts>div{padding:20px;min-width:0}
+#view .facts small{font-size:15px}
+#view .facts strong{font-weight:700;line-height:1.23}
+#view .facts button{width:100%;text-align:left}
+#view .track{background:linear-gradient(112deg,var(--wash),#15161b)}
+.milestone b,#history .date,#history .zero,#matches:enabled,#count{color:var(--violet)}
+.milestone time,.milestone small{font-size:16px}
+#historyToggle:after,summary:after{transition:transform .28s}
+#view #milestones,#history .fold{overflow:hidden;animation:none}
+#history .detail{animation:none;margin:0 20px;border-color:var(--edge)}
+#history{display:grid;gap:12px;margin-top:18px}
+#history details{overflow:hidden;background:linear-gradient(115deg,var(--wash),color-mix(in srgb,var(--violet) 4%,#101219))}
+#history details[open]{border-color:color-mix(in srgb,var(--violet) 48%,#15161b);background:var(--wash)}
+#history summary.row{grid-template-columns:1.12fr .94fr 1.15fr .76fr 2.45fr 12px;gap:14px;padding:18px 20px;min-height:108px;font-size:18px;font-weight:600}
+#history summary.row:hover,#view button:hover,body dialog button:hover{background:color-mix(in srgb,var(--violet) 8%,transparent)}
+#history summary.row>span>small{display:block;color:var(--muted);font:500 14px/1.5 Inter,Outfit,sans-serif;padding:0;margin-bottom:3px}
+#history .date{font-size:20px;line-height:1.3}
+#history .date small{text-transform:uppercase;letter-spacing:.08em}
+#history .pbTag{display:flex;font-size:12px;margin-top:5px}
+#history .topRuns{gap:6px}
+#history .topRuns .run{font-size:15px;font-weight:550}
+#history .topRuns .rail{display:block;height:6px}
+#history summary:after{border-color:var(--violet)}
+#history .closing summary:after{transform:rotate(45deg)}
+#history .detail p{font-size:15px;line-height:1.7}
+#history .detail select,#count,body #matches,body #scopeDay{background:var(--wash);border-color:var(--edge)}
+#history .rail,#foundRuns .rail{background:color-mix(in srgb,var(--violet) 14%,#20212a)}
+#foundRuns .rail i{background:var(--violet)}
+#foundRuns .searched{background:color-mix(in srgb,var(--violet) 62%,white);box-shadow:0 0 9px color-mix(in srgb,var(--violet) 47%,transparent)}
+.plans a.planName:after{content:"";position:absolute;inset:0}
+.plans li a.place{position:relative;z-index:1}
+.plans li .planName{font-weight:660;font-size:20px;letter-spacing:-.02em}
+@media(prefers-reduced-motion:no-preference){
+ .orbit img{transition:translate .34s cubic-bezier(.18,.7,.25,1)}
+ #history details,#view .facts>div,.actions a,.plans li{transition:transform .24s,border-color .24s,box-shadow .24s}
+ @media(hover:hover){
+ #history details:hover,#view .facts>div:hover,.actions a:hover,.plans li:has(a):hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--violet) 42%,#181920);box-shadow:0 8px 26px #0002}
+ }
+}
+@media(max-width:850px){
+ #history summary.row{grid-template-columns:1fr 1fr 1.2fr .85fr 12px;gap:12px;padding:16px}
+ #history summary.row .zero{display:block}
+ #history summary:after{grid-column:5;grid-row:1}
+ #history .topRuns{grid-column:1/-1;border-top:1px solid var(--edge);padding-top:12px}
+ #history .topRuns .run>span:first-child{min-width:115px}
+ #view .facts>div{padding:14px}
+}
+@media(max-width:650px){
+ #history summary.row{font-size:16px;gap:9px;padding:14px}
+ #history .date{font-size:17px}
+ #history summary.row>span>small{font-size:12px}
+ #history .detail{margin:0 14px}
+ #view .facts small{font-size:13px}
+ #view .facts{gap:8px}
+ body .tabRow #tabs button,#daily #order{font-size:14px}
+ nav:has(#picker:not([hidden])) .brand b{display:none}
+ nav #author{font-size:14px;gap:4px;padding-left:4px}
+ nav #author img{width:28px;height:30px}
+ nav #picker{max-width:28%}
+ nav #picker span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ body #findPlayer{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+ #findPlayer input{max-width:100%}
+}
+@media(max-width:420px){
+ #history summary.row{grid-template-columns:1fr 1fr 12px}
+ #history summary:after{grid-column:3}
+ #history summary .zero{grid-column:2}
+ #history .date .pbTag{font-size:11px}
+ #view .facts strong{font-size:18px;overflow-wrap:anywhere}
+ nav:has(#picker:not([hidden])) .brand{display:none}
+}
 @media(prefers-reduced-motion:no-preference){body{transition:--level-accent .62s ease}}
 
 #cover{mask-image:linear-gradient(to bottom,black 79%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,black 79%,transparent 100%)}
@@ -478,7 +562,7 @@ body{isolation:isolate}
 .plans{margin-top:42px}
 dialog,#searchLevel,#timeLevel,#recordLevel{--violet:var(--level-accent);color:var(--ink)}
 #searchLevel,#timeLevel,#recordLevel{color:var(--level-accent)}
-#hero #cover{transform:translate3d(-50%,var(--drop,0px),0);opacity:var(--fade,1);transition:none}
+#hero #cover,#hero.loaded #cover{transform:translate3d(-50%,var(--drop,0px),0);opacity:var(--fade,1);transition:none;mask-image:linear-gradient(black 66%,transparent calc(100% - var(--drop,0px)))}
 #results{position:relative}
 
 #welcome{text-align:center;padding:clamp(72px,16vh,180px) 0}
