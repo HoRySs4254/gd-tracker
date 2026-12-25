@@ -1057,21 +1057,23 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('history').innerHTML=days.length?days.slice(0,showShort?days.length:limit).map(drawDay).join(''):'<p id="empty">'+(shortCount?'Во все дни плейтайм не превысил '+minutes()+' мин.':'Пока нет записей')+'</p>';
     $('more').hidden=showShort||days.length<=limit;
     $('history').querySelectorAll('details').forEach(el=>{
-      if(el.open)details(el);
       const panel=el.querySelector('.fold');
+      const content=panel.querySelector('.detail');
+      if(el.open)details(el);
       el.querySelector('summary').onclick=e=>{
         e.preventDefault();
         const show=!el.open||el.classList.contains('closing');
         el.classList.toggle('closing',!show);
         if(show){
           el.open=true;
-          if(!panel.children.length)details(el);
+          // Measure the populated day, not the always-present empty .detail wrapper.
+          if(!content.children.length)details(el);
         }
         slide(panel,show,()=>{el.open=show;el.classList.remove('closing')});
       };
       el.ontoggle=()=>{
         if(!el.isConnected)return;
-        if(el.open){opened.add(el.dataset.day);if(!el.querySelector('.detail').children.length)details(el)}
+        if(el.open){opened.add(el.dataset.day);if(!content.children.length)details(el)}
         else opened.delete(el.dataset.day);
       };
     });
