@@ -368,12 +368,12 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         const best=stats.shift();
         const content='<b>'+pct(r.startUnits)+' – '+best.end+copies(best.count)+'</b>'+rail(r.startUnits,r.bestEnd,d);
         if(!stats.length)return '<div class="slot"><div class="result">'+content+'</div></div>';
-        return '<div class="slot"><button type="button" class="result" aria-expanded="false">'+content+'</button><div class="ends" hidden><span>Ещё с '+pct(r.startUnits)+'</span>'+stats.map(e=>'<span>'+e.end+copies(e.count)+'</span>').join('')+'</div></div>';
+        return '<div class="slot"><button type="button" class="result" aria-expanded="false">'+content+'</button><div class="runFold" inert><div><div class="ends"><span>Ещё с '+pct(r.startUnits)+'</span>'+stats.map(e=>'<span>'+e.end+copies(e.count)+'</span>').join('')+'</div></div></div></div>';
       }).join('');
       area.querySelectorAll('button.result').forEach(btn=>btn.onclick=()=>{
-        const extra=btn.nextElementSibling;
-        extra.hidden=!extra.hidden;
-        btn.setAttribute('aria-expanded',String(!extra.hidden));
+        const show=btn.getAttribute('aria-expanded')!=='true';
+        btn.setAttribute('aria-expanded',String(show));
+        btn.nextElementSibling.inert=!show;
       });
       if(list.length>6){
         const more=document.createElement('button');
