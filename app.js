@@ -748,7 +748,17 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
   const profile=owner?{url:'https://demonlist.org/profile/31976',goals:['Plasma Pulse Finale','BloodLust','Arctic Lights']}:{url:'',goals:[]};
   let top=[],lastTop=0,loadingTop='';
-  function isComplete(l){return l.totals.completed??(l.totals.bestFromZeroUnits>=100*UNITS)}
+  function isComplete(l){
+    const t=l.totals;
+    if(t.completed===true)return true;
+    if(!(t.bestFromZeroUnits>=100*UNITS))return false;
+    if(t.completed==null)return true;
+    // Older Death Tracker sessions can retain a normal record but lose the
+    // individual attempt. A practice run or a linked copy alone is insufficient.
+    if(t.versions?.length!==1||!t.versions[0].original)return false;
+    return t.records?.some(r=>r.percent===100&&
+      l.days.get(r.day)?.newBestList?.includes(100*UNITS))??false;
+  }
   function slide(box,show,done){
     const previous=box.motion;
     const start=previous?box.getBoundingClientRect().height:show?0:box.offsetHeight;
