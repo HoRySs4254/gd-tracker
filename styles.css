@@ -238,7 +238,6 @@ details[open] .detail{animation:rise .28s ease-out}
 .plans li:not(.blank):after{content:"";z-index:-1;background:linear-gradient(90deg,#0e0b19eb 0%,#110e1bd1 32%,#0f0b1852 76%,#100c1bc2)}
 .plans li:before{color:#e2d5ff;flex:none}
 .plans .planName{color:white;font-weight:600;letter-spacing:-.02em;line-height:1.2;padding:10px 0}
-.plans .planName[href]:after{content:"";position:absolute;inset:0}
 .plans .place{margin-left:auto;position:relative;color:#eee6ff;background:#130f20aa;border-radius:6px;padding:3px 7px;font-size:13px;font-weight:600}
 .plans .place:hover{color:white;background:#614499}
 .plans li:has(a):hover{border-color:#b9a2ff80}
@@ -522,9 +521,14 @@ body .tabRow #tabs button,#findRuns,#daily #order{font-size:16px;font-weight:550
 #history .rail,#foundRuns .rail{background:color-mix(in srgb,var(--violet) 14%,#20212a)}
 #foundRuns .rail i{background:var(--violet)}
 #foundRuns .searched{background:color-mix(in srgb,var(--violet) 62%,white);box-shadow:0 0 9px color-mix(in srgb,var(--violet) 47%,transparent)}
-.plans a.planName:after{content:"";position:absolute;inset:0}
+.plans a.planAction{display:grid;place-items:center;flex:none;width:32px;height:32px;color:#fff;border-radius:50%;background:#101018ae;border:1px solid #ffffff47}
+.planAction svg{width:17px;height:17px}
+.plans a.planAction:hover,.plans a.planAction:focus-visible{background:var(--violet);color:#15131a}
+.plans .planAction+.planAction{margin-left:-5px}
+@media(prefers-reduced-motion:no-preference){.planAction{transition:background .2s,color .2s,transform .2s}.planAction:hover{transform:scale(1.08)}}
 .plans li a.place{position:relative;z-index:1}
 .plans li .planName{font-weight:660;font-size:20px;letter-spacing:-.02em}
+@media(max-width:480px){.plans li .planName{font-size:16px}.plans li:not(.blank){gap:7px}.plans .planAction+.planAction{margin-left:0}}
 @media(prefers-reduced-motion:no-preference){
  .orbit img{transition:translate .34s cubic-bezier(.18,.7,.25,1)}
  #history details,#view .facts>div,.actions a,.plans li{transition:transform .24s,border-color .24s,box-shadow .24s}

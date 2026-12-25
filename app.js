@@ -703,20 +703,25 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const manual=state.snapshot?.homeVideos?.[key];
     const showcase=typeof manual==='string'&&/^[\w-]{11}$/.test(manual)?'https://youtu.be/'+manual:level?.showcase;
     const li=document.createElement('li');
-    const label=document.createElement('a');
+    const label=document.createElement('span');
     label.textContent=name;label.className='planName';
     li.append(label);parent.append(li);
-    if(level){label.href=linkTo(level);label.title='Статистика · '+name}
+    function action(title,href,icon){
+      const link=document.createElement('a');
+      link.className='planAction';link.href=href;
+      link.title=title+' · '+name;link.setAttribute('aria-label',link.title);
+      link.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg>';
+      li.append(link);return link;
+    }
+    if(coverSources({showcase}).length){
+      const play=action('Смотреть шоукейс',showcase,'<path fill="currentColor" d="M7 4v16l13-8z"/>');
+      play.target='_blank';play.rel='noopener noreferrer';
+    }
+    if(level)action('Статистика',linkTo(level),'<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 19v-6m7 6V5m7 14V9"/>');
     const request=goalInfo(key,entry.id?{gdId:Number(entry.id)}:level);
     cardCover(li,{bannerUrl:level?.bannerUrl,showcase},request);
     request.then(info=>{
       if(!li.isConnected)return;
-      if(!level){
-        const video=showcase||info?.verification?.video_url;
-        if(coverSources({showcase:video}).length){
-          label.href=video;label.target='_blank';label.rel='noopener noreferrer';
-        }
-      }
       if(placement||info)placeLink(li,placement||info.placement);
       else if(entry.difficulty||level?.difficulty){
         const tag=document.createElement('span');tag.className='place';tag.textContent=entry.difficulty||level.difficulty;li.append(tag);
