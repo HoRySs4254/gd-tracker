@@ -276,7 +276,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const map=new Map(data.levels.map(l=>[l.key,unpack(l)]));
     showIcons(data.homeVideos?.$icons);
     const theme=data.homeVideos?.$theme;
-    for(const [key,property] of [['bg','--bg'],['panel','--surface'],['accent','--violet']]){
+    for(const [key,property] of [['bg','--profile-bg'],['panel','--profile-panel'],['accent','--profile-accent']]){
       const color=theme?.[key];
       document.body.style.removeProperty(property);
       if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color))continue;

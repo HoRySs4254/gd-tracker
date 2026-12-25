@@ -603,7 +603,8 @@ dialog,#searchLevel,#timeLevel,#recordLevel{--violet:var(--level-accent);color:v
 .intro>div:first-child{min-width:0}
 
 #findPlayer:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}#findPlayer input{width:min(235px,100%);font-weight:400}#findPlayer button{background:#30253f;padding:14px 18px;color:#e1cfff}#findPlayer button:hover{background:#423155}
-body.customTheme .sparks{--violet:inherit}
+body:has(#home:not([hidden])){--bg:var(--profile-bg,#0d0e12);--surface:var(--profile-panel,#181a21);--violet:var(--profile-accent,#c3a5ff)}
+body:has(#home:not([hidden])) .sparks{--violet:inherit}
 body.customTheme .levelCard,body.customTheme .plans li:not(.blank){background:linear-gradient(115deg,color-mix(in srgb,var(--violet) 16%,var(--surface)),var(--surface));border-color:color-mix(in srgb,var(--violet) 28%,var(--surface))}
 body.customTheme .plans li:not(.blank):after{background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 91%,transparent),color-mix(in srgb,var(--surface) 36%,transparent) 72%,color-mix(in srgb,var(--surface) 80%,transparent))}
 body.customTheme .levelCard:not(.won) .cardProgress:before{background:var(--violet)}
