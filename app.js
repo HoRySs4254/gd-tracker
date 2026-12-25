@@ -46,6 +46,26 @@ if(!player){
  }
  return;
 }
+function fitProfileIcon(img){
+  // Measure the opaque artwork, leaving the full PNG intact for the glow.
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(!w||!h||w>256||h>256)return;
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  ctx.drawImage(img,0,0);
+  const rgba=ctx.getImageData(0,0,w,h).data;
+  let left=w,right=-1,top=h,bottom=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    if(rgba[(y*w+x)*4+3]<35)continue;
+    left=Math.min(left,x);right=Math.max(right,x);
+    top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+  if(right<left)return;
+  const factor=Math.min(2.4,.94*w/(right-left+1),1.16*w/(bottom-top+1));
+  img.style.width=`calc(min(var(--size),57%,15vh) * ${factor})`;
+}
 function showIcons(kit){
   const root=el('floaters');
   let visible=false;
@@ -60,9 +80,11 @@ function showIcons(kit){
         src='data:image/png;base64,'+png;
     }
     img.hidden=!src;
-    if(!src){img.removeAttribute('src');continue}
+    if(!src){img.removeAttribute('src');img.style.removeProperty('width');continue}
     visible=true;
     if(img.getAttribute('src')===src)continue;
+    img.style.removeProperty('width');
+    img.onload=src.startsWith('data:')?()=>fitProfileIcon(img):null;
     img.onerror=()=>{img.hidden=true};
     img.src=src;
   }
