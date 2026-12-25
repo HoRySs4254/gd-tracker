@@ -20,10 +20,30 @@ if(!player){
  el('welcome').hidden=false;el('refresh').hidden=true;
  el('findPlayer').hidden=!trackerConfig.api;
  el('findPlayer').onsubmit=e=>{e.preventDefault();location.hash='player/'+e.target.elements[0].value};
- if(trackerConfig.api&&trackerConfig.listPlayers)rpc('list').then(names=>{
-   for(const name of names){const a=document.createElement('a');a.textContent=name;a.href='#player/'+encodeURIComponent(name);el('directory').append(a)}
-   el('directory').hidden=false;
- }).catch(()=>{});
+ if(trackerConfig.api&&trackerConfig.listPlayers){
+   let busy=false;
+   async function loadDirectory(){
+     if(busy||document.hidden)return;
+     busy=true;
+     try{
+       const names=await rpc('list');
+       const links=el('playerLinks');
+       const players=names.filter(name=>typeof name==='string'&&/^[a-zA-Z0-9_]{2,24}$/.test(name));
+       if(links.dataset.names!==players.join(',')){
+         links.replaceChildren(...players.map(name=>{
+           const a=document.createElement('a');
+           a.textContent=name;a.href='#player/'+name;return a;
+         }));
+         links.dataset.names=players.join(',');
+       }
+       el('directory').hidden=!players.length;
+     }catch{el('directory').hidden=true}
+     finally{busy=false}
+   }
+   loadDirectory();
+   document.addEventListener('visibilitychange',loadDirectory);
+   setInterval(loadDirectory,60000);
+ }
  return;
 }
 function showIcons(kit){
@@ -593,7 +613,12 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const nodes=facts.querySelectorAll('strong');
     const t=level.totals;
     const final=Array.from(nodes,n=>n.textContent);
-    const writers=[
+    const writers=isComplete(level)?[
+      k=>number(Math.round(counted*k)),
+      k=>formatSpan(t.playtimeNs*k),
+      null,
+      k=>dayCount(Math.round(streak.days*k))
+    ]:[
       k=>number(Math.round(counted*k)),
       k=>formatSpan(t.playtimeNs*k),
       null,
@@ -649,19 +674,29 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const counted=Math.max(t.datedAttempts,t.attempts-(t.cheatedSkipped||0));
     const c=t.coverage||{steps:[],complete:false};
     const streak=streaks([...level.days.values()],playerDate());
-    const title=!t.coverage?'Расчёт ранов пока недоступен':c.complete?'Закрыто в '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
+    const won=isComplete(level);
+    const title=won?'Пройдено':!t.coverage?'Расчёт ранов пока недоступен':c.complete?'Закрыто в '+quantity(c.steps.length,'ран','рана','ранов'):'Ещё не закрыто';
+    const recordLabel=won?'Рекорд до прохождения':'Рекорд с 0%';
+    let recordValue=pct(t.bestFromZeroUnits);
+    if(won){
+      recordValue='—';
+      for(const r of t.records||[]){
+        if(r.percent>=100)break;
+        if(Number.isFinite(r.percent)&&r.percent>0)recordValue=r.percent+'%';
+      }
+    }
     const covered=c.steps.at(-1)?.[1]||0;
     const lines=c.steps.map(([a,b])=>'<div class="segment"><span>'+run(a,b,1)+'</span><div><i style="left:'+a/UNITS+'%;width:'+(b-a)/UNITS+'%"></i></div></div>').join('');
     const stat=(label,value,note='')=>'<div><small>'+label+'</small><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
     const keepOpen=$('milestones')&&!$('milestones').hidden&&$('milestones').dataset.level===level.key;
     const milestones=t.milestones?.length?'<div class="milestones"><button id="historyToggle" aria-expanded="'+!!keepOpen+'" aria-controls="milestones">История закрытия</button><div id="milestones" data-level="'+esc(level.key)+'" '+(keepOpen?'':'hidden')+'>'+t.milestones.map(m=>'<div class="milestone"><b>В '+quantity(m.steps.length,'ран','рана','ранов')+'</b><time>'+esc(formatDayShort(m.day))+'</time><small>'+m.steps.map(([a,b])=>run(a,b,1)).join(' · ')+'</small></div>').join('')+'</div></div>':'';
-    const track='<section class="track"><h2>'+title+'</h2>'+(t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+milestones+'</section>';
+    const track='<section class="track"><h2>'+title+'</h2>'+(!won&&t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+milestones+'</section>';
     const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+(t.versions?.length?'<div><button id="playtime" aria-haspopup="dialog"><small>Плейтайм</small><strong>'+formatSpan(t.playtimeNs)+'</strong><small>По версиям ↗</small></button></div>':stat('Плейтайм',formatSpan(t.playtimeNs),'Включая время после смерти'))+
-      stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран')+
-      (t.records?'<div><button id="recordButton" aria-haspopup="dialog"><small>Рекорд с 0%</small><strong>'+pct(t.bestFromZeroUnits)+'</strong><small>История рекордов ↗</small></button></div>':stat('Рекорд с 0%',pct(t.bestFromZeroUnits)))+
+      (won?'':stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран'))+
+      (t.records?.length?'<div><button id="recordButton" aria-haspopup="dialog"><small>'+recordLabel+'</small><strong>'+recordValue+'</strong><small>История рекордов ↗</small></button></div>':stat(recordLabel,recordValue))+
       stat('Игровые дни',dayCount(streak.days),'Больше '+minutes()+' мин за день')+
-      stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best));
-    $('overall').innerHTML=track+'<div class="facts">'+stats+'</div>';
+      (won?'':stat('Подряд сейчас',dayCount(streak.current),'Лучшая серия · '+dayCount(streak.best)));
+    $('overall').innerHTML=track+'<div class="facts'+(won?' finishedFacts':'')+'">'+stats+'</div>';
     if($('historyToggle'))$('historyToggle').onclick=()=>{
       const list=$('milestones'),show=$('historyToggle').getAttribute('aria-expanded')!=='true';
       $('historyToggle').setAttribute('aria-expanded',String(show));
@@ -826,6 +861,13 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('playing').setAttribute('aria-pressed',String(!completed));
     $('finished').setAttribute('aria-pressed',String(completed));
     const selected=list.filter(l=>isComplete(l)===completed);
+    if(!completed){
+      const recent=state.snapshot?.homeVideos?.$recent;
+      const rank=new Map(Array.isArray(recent)?recent.map((key,i)=>[key,i]):[]);
+      const lastDay=l=>[...l.days.keys()].at(-1)||'';
+      selected.sort((a,b)=>(rank.get(a.key)??rank.size)-(rank.get(b.key)??rank.size)
+        ||lastDay(b).localeCompare(lastDay(a)));
+    }
     const cards=$('cards');
     cards.replaceChildren();
     for(const level of selected){
