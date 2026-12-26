@@ -1269,6 +1269,17 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         touch=false;
       };
       a.onblur=()=>a.classList.remove('revealed');
+      const corner=document.createElement('span');
+      corner.className='cardCorner';
+      if(completed){
+        const check=document.createElement('span');
+        check.className='cardCheck';
+        check.setAttribute('role','img');
+        check.setAttribute('aria-label','Пройдено');
+        check.textContent='✓';
+        corner.append(check);
+      }
+      a.append(corner);
       cards.append(a);
       const request=getDemon(level.gdId);
       request.then(info=>{
@@ -1276,7 +1287,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         const badge=document.createElement('span');
         badge.className='cardRank';
         badge.textContent='#'+info.placement+' GDL';
-        a.append(badge);
+        corner.append(badge);
       });
       cardCover(a,level,request);
     }

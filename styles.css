@@ -222,7 +222,9 @@ details[open] .detail{animation:rise .28s ease-out}
 .levelCard:before{content:"";z-index:-1;background:linear-gradient(180deg,#100e1722,#100e17ee),linear-gradient(95deg,#100e1766,transparent)}
 .levelCard b{font-size:23px;letter-spacing:-.03em;line-height:1.22;overflow-wrap:anywhere}
 .levelCard{padding-top:48px}
-.levelCard .cardRank{position:absolute;top:12px;right:14px;background:#100d19ba;color:white;padding:3px 8px;border-radius:6px;font-size:13px}
+.cardCorner{position:absolute;top:12px;right:14px;display:flex;align-items:center;gap:6px;line-height:18px}
+.cardRank{background:#100d19ba;color:white;padding:3px 8px;border-radius:6px;font-size:13px}
+.cardCheck{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#20180cee;color:#ffdb81;font-size:16px;font-weight:800}
 .levelCard small{color:#e2dbee;font-variant-numeric:tabular-nums;line-height:18px;height:24px;padding-top:6px;margin-bottom:-24px;opacity:0}
 .levelCard:is(:focus-visible,.revealed) small{opacity:1;margin-bottom:0}
 @media(hover:hover){.levelCard:hover small{opacity:1;margin-bottom:0}}
