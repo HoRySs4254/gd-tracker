@@ -360,7 +360,6 @@ summary.row{padding-block:10px}
 #victory i{position:absolute;left:48%;top:30%;width:4px;height:7px;opacity:0;background:#ffe0a2;border-radius:1px;pointer-events:none}
 #victory i:nth-child(odd){background:#c9a0ff;width:5px;height:5px}
 .levelCard.won{border-color:#ffda8b55}
-.won:after{content:"✓";color:var(--gold)}
 .facts strong{font-variant-numeric:tabular-nums}
 @media(max-width:800px){.pbTag{font-size:11px;gap:3px}.pbDay .date{padding-left:6px}}
 @media(max-width:600px){.pbTag{font-size:10px;white-space:normal;line-height:1.2}.pbDay .date{padding-left:4px}.pbTag .cup{display:none}#victory{margin-left:4px;font-size:12px}}
