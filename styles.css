@@ -221,10 +221,12 @@ details[open] .detail{animation:rise .28s ease-out}
 .levelCard img,.levelCard:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .levelCard:before{content:"";z-index:-1;background:linear-gradient(180deg,#100e1722,#100e17ee),linear-gradient(95deg,#100e1766,transparent)}
 .levelCard b{font-size:23px;letter-spacing:-.03em;line-height:1.22;overflow-wrap:anywhere}
-.levelCard small{position:absolute;top:14px;right:14px;background:#100e17cc;color:white;padding:6px 10px;border-radius:9px;font-weight:650;font-variant-numeric:tabular-nums;opacity:0}
-.levelCard:is(:focus-visible,.revealed) small{opacity:1}
-@media(hover:hover){.levelCard:hover small{opacity:1}}
-@media(prefers-reduced-motion:no-preference){.levelCard small{transition:opacity .2s}}
+.levelCard{padding-top:48px}
+.levelCard .cardRank{position:absolute;top:12px;right:14px;background:#100d19ba;color:white;padding:3px 8px;border-radius:6px;font-size:13px}
+.levelCard small{color:#e2dbee;font-variant-numeric:tabular-nums;line-height:18px;height:24px;padding-top:6px;margin-bottom:-24px;opacity:0}
+.levelCard:is(:focus-visible,.revealed) small{opacity:1;margin-bottom:0}
+@media(hover:hover){.levelCard:hover small{opacity:1;margin-bottom:0}}
+@media(prefers-reduced-motion:no-preference){.levelCard small{transition:opacity .2s,margin-bottom .2s}}
 .showcaseLink{display:inline-flex;margin-top:16px;padding:10px 16px;border-radius:12px;background:var(--violet);color:#17131e;text-decoration:none;font-size:14px;font-weight:750}
 .showcaseLink:hover{filter:brightness(1.1)}
 .levelCard:hover{border-color:var(--violet)}

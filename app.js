@@ -1270,7 +1270,15 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       };
       a.onblur=()=>a.classList.remove('revealed');
       cards.append(a);
-      cardCover(a,level);
+      const request=getDemon(level.gdId);
+      request.then(info=>{
+        if(!a.isConnected||!info)return;
+        const badge=document.createElement('span');
+        badge.className='cardRank';
+        badge.textContent='#'+info.placement+' GDL';
+        a.append(badge);
+      });
+      cardCover(a,level,request);
     }
     if(!selected.length)cards.innerHTML='<p class="blank">'+(completed?'Пока нет пройденных уровней со статистикой.':'Пока нет уровней в процессе.')+'</p>';
   }
