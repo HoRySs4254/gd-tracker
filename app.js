@@ -554,7 +554,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const b=e.currentTarget.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.currentTarget.close();
   };
-  window.addEventListener('hashchange',()=>{$('runSearch').close();$('timeDialog').close();$('recordDialog').close()});
+  window.addEventListener('hashchange',()=>{$('periodPicker')?.close();$('runSearch').close();$('timeDialog').close();$('recordDialog').close()});
   const heatSelection=new Map();
   function drawDeaths(level){
     const values=level.totals.deathMap;
@@ -692,26 +692,146 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
   }
   const MAX_COVER_RUNS=10;
-  function chanceEstimate(parts,period){
+  let adaptiveMode=readStorage('gd.adaptive',readStorage('gd.nerves',false))===true;
+  const probabilityText=p=>p===0?'0%':p<1e-8?'&lt; 0,000001%':p===1?'100%':
+    p>=.99995?'&gt; 99,99%':(100*p).toLocaleString('ru-RU',{maximumSignificantDigits:4})+'%';
+  function forecastDetails(parts,model,keys){
+    const pct=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:6});
+    const fraction=(s,n)=>n?number(s)+' / '+number(n):'—';
+    const range=(i,j)=>pct(parts[i].start)+'–'+pct(parts[j].end)+'%';
+    const table=(headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    const section=(title,body)=>'<details class="forecast"><summary>'+title+'</summary>'+body+'</details>';
+    const rows=model.observed;
+    const comparison=table(['Парт','С нуля','С поправкой'],rows.map((r,i)=>[range(i,i),fraction(r.zeroPassed,r.zero),probabilityText(model.rates[i])]));
+    const pairs=table(['Два парта','Подряд','Из заходов'],rows.slice(1).map((r,i)=>[
+      range(i,i+1),probabilityText(r.through/rows[i].entries),fraction(r.through,rows[i].entries)
+    ]));
+    const stages=model.stages.some(s=>s.attempts)?table(['Время игры','С нуля','Прогноз'],model.stages.map((s,i)=>[
+      ['До 5 мин','5–30 мин','От 30 мин'][i],number(s.attempts),s.probability==null?'—':probabilityText(s.probability)
+    ]))+'<p>Перерыв больше 15 минут начинает новую сессию. Учитываем только раны с точным временем. Прочерк означает, что отдельный прогноз не прошёл проверку или данных мало.</p>':
+      '<p>Нет попыток с точным временем. Оценить разогрев и усталость по суммам за сессию нельзя.</p>';
+    const method={base:'Без дополнительной поправки',pairs:'Связки соседних партов',distance:'Дистанция от StartPos',record:'Парт с личным рекордом'}[model.method];
+    const check=keys.length?'Проверено прошлых дней: '+model.testDays+'. Заходов на парт с прежним рекордом в этой проверке: '+number(model.recordSamples)+'.':'Для периода «За всё время» нет более ранних дней для проверки.';
+    return section('Как изменился шанс по партам',comparison+'<p>«С нуля» — сколько раз ты прошёл парт из тех попыток с 0%, в которых дошёл до него. Если изменить вес тренировок вдвое в обе стороны, прогноз составит от '+probabilityText(model.low)+' до '+probabilityText(model.high)+'. Это чувствительность расчёта, а не доверительный интервал.</p>')+
+      (parts.length>1?section('Связки из двух партов',pairs+'<p>Доля заходов на первый парт, в которых ты прошёл оба подряд. Старты со второго не считаются. Это реальные раны за выбранный период без весов.</p>'):'')+
+      section('Проверка поправок и время игры','<b>'+method+'</b><p>'+check+' Сайт проверяет точную дистанцию, связки и прохождение парта с рекордом на начало дня. Поправка должна снижать ошибку на прошлых днях. По статистике нельзя доказать влияние нервов.</p>'+stages);
+  }
+  function chanceEstimate(parts,period,totals,keys,gaming){
     if(parts.at(-1)?.end!==100||parts.some((p,i)=>p.start!==(i?parts[i-1].end:0)))return null;
     const box=document.createElement('div');
     box.className='chance';
     const min=Math.min(...parts.map(p=>p.entered));
     const zero=parts.find(p=>!p.passed);
-    let value='—',note='';
-    if(!min)note='Нужен хотя бы один заход на каждый парт.';
-    else if(zero)note='Для оценки нужно пройти каждый парт хотя бы раз. Осталось партов: '+parts.filter(p=>!p.passed).length+'.';
-    else{
-      const probability=parts.reduce((p,x)=>p*(x.passed/x.entered),1);
-      value=probability<1e-8?'&lt; 0,000001%':probability===1?'100%':
-        probability>=.99995?'&gt; 99,99%':'≈ '+(100*probability).toLocaleString('ru-RU',{maximumSignificantDigits:4})+'%';
-      if(min<20)note='Мало данных: на одном из партов меньше 20 заходов. ';
-      note+='Перемножаем доли успешных заходов на все парты за '+period+'. На попытке с нуля результат может отличаться от тренировок со StartPos.';
+    box.innerHTML='<div><b>Шанс прохождения с нуля</b><strong></strong></div><div class="chanceModes" role="group" aria-label="Метод расчёта"><button>Теоретический</button><button>Адаптивный</button></div><div class="chanceDetail"></div>';
+    const buttons=box.querySelectorAll('button'),detail=box.lastElementChild;
+    function update(){
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===adaptiveMode)));
+      let note='',info='',probability=null;
+      if(!min)note='Нужен хотя бы один заход на каждый парт за выбранный период.';
+      else if(zero)note='За выбранный период нужно пройти каждый парт хотя бы раз. Осталось партов: '+parts.filter(p=>!p.passed).length+'.';
+      else{
+        if(min<20)note='Мало данных: на одном из партов меньше 20 заходов. ';
+        if(adaptiveMode){
+          const model=personalForecast(parts,totals,keys,gaming);
+          if(!model){
+            probability=null;
+            note='Для этого периода нет разбивки по дистанции. Нужна синхронизация с модом 2.8.7 или новее. Пока доступен теоретический расчёт.';
+          }else{
+          probability=model.probability;
+          const metric=(label,value)=>'<div><small>'+label+'</small><b>'+value+'</b></div>';
+          info='<div class="nerveStats">'+metric('Попыток с нуля',number(model.attempts))+metric('До последнего парта',number(model.finalEntries))+'</div>';
+          if(model.finalEntries<5)note='Низкая надёжность: до последнего парта с нуля дошли меньше пяти раз. '+note;
+          note+='Для каждого парта важнее всего заходы с нуля, затем длинные раны со StartPos и старты у самого парта. ';
+          if(keys.length>1)note+='Недавние дни весят больше. ';
+          if(!keys.length)note+='За всё время все попытки учитываются без поправки на дату. ';
+          info+=forecastDetails(parts,model,keys);
+          }
+        }else{
+          probability=parts.reduce((p,x)=>p*(x.passed/x.entered),1);
+          note+='Перемножаем доли успешных заходов на все парты. На попытке с нуля результат может отличаться от тренировок со StartPos.';
+        }
+      }
+      box.querySelector('strong').innerHTML=probability===null?'—':'≈ '+probabilityText(probability);
+      detail.innerHTML=info+'<p>'+esc(period)+' · '+note+'</p>';
     }
-    box.innerHTML='<div><b>Шанс прохождения с нуля</b><strong>'+value+'</strong></div><p>'+note+'</p>';
+    buttons.forEach((button,i)=>button.onclick=()=>{adaptiveMode=!!i;writeStorage('gd.adaptive',adaptiveMode);update()});
+    update();
     return box;
   }
-  let partPeriod=null;
+  let partPeriod=null,showShortParts=false;
+  function pickPeriod(level,dates,gaming,current,choose){
+    const dialog=document.createElement('dialog');
+    dialog.id='periodPicker';dialog.setAttribute('aria-labelledby','periodTitle');
+    dialog.innerHTML=`<div class="periodHeading"><h2 id="periodTitle">Период консистента</h2><button aria-label="Закрыть">×</button></div>
+      <button class="allPeriod">За всё время</button>
+      <fieldset><legend>Последние N игровых дней</legend>
+      <form class="customPeriod"><div class="dayStepper">
+        <button type="button" aria-label="Уменьшить количество дней">−</button>
+        <input aria-label="Количество игровых дней" type="number" inputmode="numeric" min="1" max="${Math.max(1,gaming.length)}" step="1" required>
+        <button type="button" aria-label="Увеличить количество дней">+</button>
+      </div><button type="submit">Применить</button></form>
+      <small class="periodRange" aria-live="polite"></small><div class="periodPresets"></div></fieldset>
+      <div class="datesHeading"><b>Выбери один или несколько дней</b><button class="periodEye">${$('shortDays').innerHTML}</button></div><div class="periodDates"></div>
+      <div class="dateActions"><button class="clearDates">Сбросить</button><button class="applyDates" aria-live="polite"></button></div>`;
+    const find=s=>dialog.querySelector(s),eye=find('.periodEye'),list=find('.periodDates');
+    const apply=key=>{dialog.close();choose(key)};
+    find('.periodHeading button').onclick=()=>dialog.close();
+    find('.allPeriod').setAttribute('aria-pressed',String(current==='all'));
+    find('.allPeriod').onclick=()=>apply('all');
+    find('fieldset').hidden=!gaming.length;
+    for(let i=2;i<=Math.min(5,gaming.length);i++){
+      const b=document.createElement('button');
+      b.textContent=dayCount(i);b.setAttribute('aria-pressed',String(current===i));
+      b.onclick=()=>apply(i);find('.periodPresets').append(b);
+    }
+    const form=find('form'),input=find('input'),[minus,plus]=form.querySelectorAll('.dayStepper button');
+    input.value=typeof current==='number'?current:Math.min(3,gaming.length);
+    function preview(){
+      const n=input.valueAsNumber,ok=input.validity.valid;
+      minus.disabled=!gaming.length||n<=1;
+      plus.disabled=!gaming.length||n>=gaming.length;
+      find('button[type=submit]').disabled=!ok;
+      find('.periodRange').textContent=!ok?'Введи целое число от 1 до '+gaming.length:
+        (n===1?formatDayShort(gaming[0]):formatDayShort(gaming[n-1])+' — '+formatDayShort(gaming[0]))+' · '+n+' из '+gaming.length;
+    }
+    input.oninput=preview;
+    minus.onclick=()=>{input.stepDown();preview()};
+    plus.onclick=()=>{input.stepUp();preview()};
+    preview();
+    form.onsubmit=e=>{e.preventDefault();if(input.validity.valid)apply(input.valueAsNumber)};
+    eye.hidden=dates.length===gaming.length;
+    const selected=new Set(Array.isArray(current)?current:[]);
+    const confirm=find('.applyDates'),clear=find('.clearDates');
+    function updateSelection(){
+      confirm.disabled=clear.disabled=!selected.size;
+      confirm.textContent=selected.size?'Применить · '+dayCount(selected.size):'Применить даты';
+    }
+    confirm.onclick=()=>apply(dates.filter(date=>selected.has(date)));
+    clear.onclick=()=>{selected.clear();drawDates()};
+    function drawDates(){
+      updateSelection();
+      eye.title=showShortParts?'Скрыть короткие дни':'Показать короткие дни ('+(dates.length-gaming.length)+')';
+      eye.setAttribute('aria-label',eye.title);eye.setAttribute('aria-pressed',String(showShortParts));
+      list.replaceChildren();
+      const shown=showShortParts?dates:dates.filter(date=>selected.has(date)||countsDay(level.days.get(date)));
+      if(!shown.length)list.textContent='Нет игровых дней. Нажми на глаз, чтобы увидеть короткие сессии.';
+      for(const date of shown){
+        const d=level.days.get(date),b=document.createElement('button');
+        b.setAttribute('aria-pressed',String(selected.has(date)));
+        b.innerHTML='<span>'+formatDayTitle(date)+'</span><small>'+(countsDay(d)?'':'Короткий · ')+formatSpan(d.playtimeNs)+'</small>';
+        b.onclick=()=>{
+          if(selected.has(date))selected.delete(date);else selected.add(date);
+          b.setAttribute('aria-pressed',String(selected.has(date)));
+          updateSelection();
+        };
+        list.append(b);
+      }
+    }
+    eye.onclick=()=>{showShortParts=!showShortParts;drawDates()};
+    dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}};
+    dialog.onclose=()=>dialog.remove();
+    drawDates();document.body.append(dialog);dialog.showModal();
+  }
   function renderConsistency(level,won){
     const {parts,partDays}=level.totals;
     const validCount=(n,i,arr)=>Number.isSafeInteger(n)&&n>=0&&(!(i%2)||n<=arr[i-1]);
@@ -724,18 +844,29 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }).sort().reverse();
     const section=document.createElement('section');
     section.className='partMap';
-    section.innerHTML='<div class="partHeader"><h2>Консистент</h2><select id="partPeriod" aria-label="Период консистента и шанса прохождения"></select></div><p>Сколько раз ты прошёл парт из всех заходов на него. Для StartPos допускается старт на 0,01% позже границы. Первый парт считается только с нуля.</p><div class="partResults" aria-live="polite"></div>';
-    const select=section.querySelector('select'),results=section.lastElementChild;
-    for(const date of dates)select.add(new Option(formatDayTitle(date),date));
-    select.add(new Option('Все дни','all'));
+    section.innerHTML='<div class="partHeader"><h2>Консистент</h2><button id="partPeriod" aria-haspopup="dialog"></button></div><p>Сколько раз ты прошёл парт из всех заходов на него. Для StartPos допускается старт на 0,01% позже границы. Первый парт считается только с нуля.</p><div class="partResults" aria-live="polite"></div>';
+    const select=section.querySelector('button'),results=section.lastElementChild;
+    const gaming=dates.filter(date=>countsDay(level.days.get(date)));
+    if(Array.isArray(partPeriod)){
+      partPeriod=partPeriod.filter(date=>dates.includes(date));
+      if(!partPeriod.length)partPeriod=null;
+    }else if(partPeriod!=='all'&&partPeriod>gaming.length)partPeriod=null;
     select.disabled=!dates.length;
-    if(partPeriod==='all'||dates.includes(partPeriod))select.value=partPeriod;
-    else partPeriod=null;
     const bounds=[...new Set(parts.flatMap(p=>[p.start,p.end]))];
     const boundary=n=>bounds.some(x=>x!==n&&x.toFixed(2)===n.toFixed(2))?String(n):String(Number(n.toFixed(2)));
     function draw(){
-      const key=select.value,all=key==='all';
-      const counts=all?null:partDays[key];
+      const key=partPeriod??(Math.min(3,gaming.length)||'all'),all=key==='all';
+      const recent=typeof key==='number',keys=all?[]:recent?gaming.slice(0,key):key;
+      const period=all?'За всё время':recent?(key===1?'Последний игровой день':(plural.select(key)==='one'?'Последний ':'Последние ')+dayCount(key)):
+        keys.length===1?formatDayTitle(keys[0]):'Выбрано: '+dayCount(keys.length);
+      select.textContent=period;
+      select.title=all?period:keys.map(formatDayShort).join(', ');
+      select.onclick=()=>pickPeriod(level,dates,gaming,key,value=>{
+        if(active?.key!==level.key)return;
+        partPeriod=value;
+        if(section.isConnected)draw();else overview(active);
+      });
+      const counts=all?null:keys.reduce((sum,date)=>sum.map((v,i)=>v+partDays[date][i]),Array(parts.length*2).fill(0));
       const rows=all?parts:parts.map((p,i)=>({...p,entered:counts[2*i],passed:counts[2*i+1]}));
       const grid=document.createElement('div');
       grid.className='partGrid';
@@ -748,11 +879,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       }
       results.replaceChildren(grid);
       if(!won){
-        const chance=chanceEstimate(rows,all?'все дни':formatDayTitle(key));
+        const chance=chanceEstimate(rows,period,level.totals,keys,gaming);
         if(chance)results.append(chance);
       }
     }
-    select.onchange=()=>{partPeriod=select.value;draw()};
     draw();
     $('overall').append(section);
   }
@@ -852,7 +982,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const name=entry.name||entry;
     const key=norm(name);
     const level=[...state.analysis.values()].find(l=>entry.id?l.gdId===Number(entry.id):norm(l.name)===key);
-    const manual=state.snapshot?.homeVideos?.[key];
+    const videos=state.snapshot?.homeVideos;
+    const manual=videos?.['$video:'+(entry.id||level?.gdId)]??videos?.[key];
     const showcase=typeof manual==='string'&&/^[\w-]{11}$/.test(manual)?'https://youtu.be/'+manual:level?.showcase;
     const li=document.createElement('li');
     const label=document.createElement('span');
@@ -871,7 +1002,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     if(level)action('Статистика',linkTo(level),'<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 19v-6m7 6V5m7 14V9"/>');
     const request=goalInfo(key,entry.id?{gdId:Number(entry.id)}:level);
-    cardCover(li,{bannerUrl:level?.bannerUrl,showcase},request);
+    cardCover(li,{gdId:Number(entry.id)||level?.gdId,name,bannerUrl:level?.bannerUrl,showcase},request);
     request.then(info=>{
       if(!li.isConnected)return;
       if(placement||info)placeLink(li,placement||info.placement);
@@ -967,9 +1098,12 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     renderCards(list);
     renderDream(list);
   }
-  const dreamLight=document.createElement('canvas');
-  dreamLight.className='dreamLight';
-  dreamLight.width=24;dreamLight.height=14;
+  const dreamLights=[0,1].map(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.className='dreamLight';canvas.width=24;canvas.height=14;
+    return canvas;
+  });
+  let dreamIndex=0,lightIndex=0;
   async function neutralCover(image){
     try{
       const sample=new Image();
@@ -992,30 +1126,85 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
   let dreamReady=false;
   function updateDreamLight(){
-    if(!dreamReady)return;
     const root=document.scrollingElement;
     const bottom=root.scrollHeight-root.clientHeight;
     const threshold=Math.min(root.clientWidth<=640?80:100,bottom/2);
     const atEnd=!$('home').hidden&&bottom>0&&bottom-root.scrollTop<=threshold;
-    dreamLight.style.opacity=atEnd?'1':'0';
+    dreamLights.forEach((canvas,i)=>canvas.style.opacity=atEnd&&dreamReady&&i===lightIndex?'1':'0');
   }
   function renderDream(list){
-    const host=$('dream'),dream=state.snapshot?.homeVideos?.$dream;
-    dreamReady=false;
-    dreamLight.style.opacity='0';
-    dreamLight.classList.remove('neutral');
-    host.classList.remove('neutral');
+    const host=$('dream'),raw=state.snapshot?.homeVideos?.$dream;
+    const dreams=(Array.isArray(raw)?raw:[raw]).filter(d=>d&&typeof d.name==='string'&&d.name.trim()&&/^[1-9]\d{0,9}$/.test(d.id));
     host.replaceChildren();
-    host.hidden=true;
-    if(!dream||typeof dream.name!=='string'||!dream.name.trim()||!/^[1-9]\d{0,9}$/.test(dream.id))return;
+    host.hidden=!dreams.length;
+    if(!dreams.length){dreamReady=false;updateDreamLight();return}
+    dreamIndex=Math.max(0,dreams.findIndex(d=>String(d.id)===host.dataset.current));
+    const stage=document.createElement('div');
+    stage.className='dreamStage';host.append(stage);
+    const counter=document.createElement('span');
+    counter.className='dreamCount';counter.setAttribute('aria-live','polite');
+    const many=dreams.length>1;
+    host.classList.toggle('carousel',many);
+    function show(direction){
+      dreamIndex=(dreamIndex+direction+dreams.length)%dreams.length;
+      const dream=dreams[dreamIndex];
+      host.dataset.current=dream.id;
+      counter.textContent=(dreamIndex+1)+' / '+dreams.length;
+      const old=stage.lastElementChild;
+      stage.replaceChildren();
+      const slide=document.createElement('div');
+      slide.className='dreamSlide';
+      if(direction&&old&&!calm.matches){
+        old.inert=true;old.setAttribute('aria-hidden','true');
+        old.getAnimations().forEach(a=>a.cancel());
+        stage.append(old);
+        const timing={duration:540,easing:'cubic-bezier(.22,.75,.22,1)',fill:'forwards'};
+        old.animate([{transform:'translateX(0)',opacity:1},{transform:`translateX(${-direction*42}%) scale(.94)`,opacity:0}],timing).onfinish=()=>old.remove();
+        slide.animate([{transform:`translateX(${direction*86}%) scale(.96)`,opacity:.25},{transform:'translateX(0) scale(1)',opacity:1}],{...timing,fill:'none'});
+      }
+      stage.append(slide);
+      renderDreamSlide(slide,dream,list);
+    }
+    host.onkeydown=null;
+    if(many){
+      host.append(counter);
+      for(const dir of [-1,1]){
+        const arrow=document.createElement('button');
+        arrow.className='dreamArrow '+(dir<0?'prev':'next');
+        arrow.setAttribute('aria-label',dir<0?'Предыдущий хардест':'Следующий хардест');
+        arrow.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+        arrow.onclick=()=>show(dir);host.append(arrow);
+      }
+      host.onkeydown=e=>{
+        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(e.key==='ArrowRight'?1:-1)}
+      };
+      let touch;
+      stage.ontouchstart=e=>touch=e.touches.length===1?e.touches[0]:null;
+      stage.ontouchend=e=>{
+        if(!touch)return;
+        const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;
+        touch=null;
+        if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)show(dx<0?1:-1);
+      };
+    }
+    show(0);
+  }
+  function renderDreamSlide(slide,dream,list){
     const gdId=Number(dream.id),tracked=list.find(l=>l.gdId===gdId);
     const banner=document.createElement(tracked?'a':'div');
     if(tracked)banner.href=linkTo(tracked);
     banner.className='dreamBanner';
     const author=typeof dream.creator==='string'&&dream.creator.trim()?dream.creator+' · ':'';
     banner.innerHTML='<h2>Хардест мечты</h2><strong>'+esc(dream.name)+'</strong><span>'+esc(author)+'ID '+gdId+'</span>';
-    host.append(banner);
-    host.hidden=false;
+    slide.append(banner);
+    const showcase=dream.showcase||tracked?.showcase;
+    if(coverSources({showcase}).length&&/^https:\/\//i.test(showcase)){
+      const video=document.createElement('a');
+      video.className='dreamVideo';video.href=showcase;video.target='_blank';video.rel='noopener noreferrer';
+      video.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3v18l15-9z"/></svg>Видео';
+      video.setAttribute('aria-label','Смотреть видео · '+dream.name);
+      slide.append(video);
+    }
     const request=getDemon(gdId);
     request.then(info=>{
       if(!info||!banner.isConnected)return;
@@ -1025,18 +1214,20 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       rank.target='_blank';rank.rel='noopener noreferrer';
       rank.textContent='#'+info.placement+' GDL';
       rank.title='Открыть '+dream.name+' в Global Demonlist';
-      host.append(rank);
+      slide.append(rank);
     });
-    cardCover(banner,{gdId,bannerUrl:dream.bannerUrl||tracked?.bannerUrl,showcase:dream.showcase||tracked?.showcase},request).then(async()=>{
-      if(!banner.isConnected)return;
+    cardCover(banner,{gdId,bannerUrl:dream.bannerUrl||tracked?.bannerUrl,showcase},request).then(async()=>{
+      if(!banner.isConnected||slide.inert)return;
       const image=banner.querySelector('img');
-      const ctx=dreamLight.getContext('2d');
-      if(!image||!ctx)return;
+      if(!image){dreamReady=false;updateDreamLight();return}
       // When sampling is blocked, the original cover can still supply the backdrop.
       const neutral=await neutralCover(image)??gdId===75206202;
-      if(!banner.isConnected)return;
+      if(!banner.isConnected||slide.inert)return;
+      lightIndex=1-lightIndex;
+      const dreamLight=dreamLights[lightIndex],ctx=dreamLight.getContext('2d');
+      if(!ctx)return;
       dreamLight.classList.toggle('neutral',neutral);
-      host.classList.toggle('neutral',neutral);
+      slide.classList.toggle('neutral',neutral);
       ctx.clearRect(0,0,24,14);
       ctx.drawImage(image,0,0,24,14);
       dreamReady=true;
@@ -1084,7 +1275,11 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     if(!selected.length)cards.innerHTML='<p class="blank">'+(completed?'Пока нет пройденных уровней со статистикой.':'Пока нет уровней в процессе.')+'</p>';
   }
-  const preferGDL=()=>state.snapshot?.homeVideos?.$theme?.gdlFirst===true;
+  function preferGDL(level){
+    const videos=state.snapshot?.homeVideos;
+    const flag=videos?.['$gdl:'+level.gdId]??videos?.['$gdlName:'+norm(level.name||'')];
+    return flag==null?videos?.$theme?.gdlFirst===true:flag==='1';
+  }
   async function verificationCover(info,videoOnly=false){
     for(const src of coverSources({showcase:info.verification?.video_url})){
       const img=await loadCover(src);
@@ -1094,7 +1289,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
   async function cardCover(a,level,request){
     request??=getDemon(level.gdId);
-    const first=preferGDL();
+    const first=preferGDL(level);
     if(first){
       const info=await request;
       const img=info&&await verificationCover(info,true);
@@ -1253,7 +1448,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     fade.onfinish=()=>old.forEach(el=>el.remove());
   }
   async function drawCover(level,token,demon){
-    const first=preferGDL();
+    const first=preferGDL(level);
     if(first){
       const info=await demon;
       const image=info&&await verificationCover(info,true);
@@ -1280,7 +1475,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
 
   async function banner(level){
-    const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase,level.bannerUrl,level.difficulty,preferGDL()]);
+    const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase,level.bannerUrl,level.difficulty,preferGDL(level)]);
     if(token===bannerKey&&Date.now()-lastBanner<1800000)return;
     const same=token===bannerKey;
     bannerKey=token;lastBanner=Date.now();
@@ -1336,7 +1531,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       $('cover').replaceChildren();document.body.style.removeProperty('--level-accent');
       active=null;bannerKey='';showHome(list);return;
     }
-    if(active?.key!==target.key)partPeriod=null;
+    if(active?.key!==target.key){partPeriod=null;showShortParts=false}
     active=target;
     if($('runSearch').open)queryRuns();
     current=active.key;
@@ -1405,7 +1600,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   document.addEventListener('visibilitychange',poll);
   const sparks=document.createElement('div');
   sparks.className='sparks';sparks.setAttribute('aria-hidden','true');
-  sparks.append(dreamLight);
+  sparks.append(...dreamLights);
   for(let i=0;i<54;i++){
     const dot=document.createElement('i');
     dot.style.cssText='left:'+(i*37%99)+'%;top:'+(4+i*29%96)+'%;--size:'+(1+i%3)+'px;animation-duration:'+(8+i%9)+'s;animation-delay:-'+(i*7%13)+'s';
