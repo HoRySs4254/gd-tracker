@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Быстрый старт · GD tracker 2.8.8</title>
-<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=80">
+<title>Быстрый старт · GD tracker 2.8.9</title>
+<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=84">
 <style>
 main{max-width:740px;padding:36px 0 64px;overflow-wrap:anywhere}
 main h1{font-size:clamp(34px,6vw,48px);letter-spacing:-.04em;margin:0}
@@ -19,7 +19,7 @@ code{font-size:.9em;color:#e3daf7}nav a{text-decoration:none}
 <main>
 <h1>Быстрый старт</h1>
 <small>Windows · GD 2.2091 · Geode 6.1.0</small>
-<div class="actions"><a download href="horyss.gd-tracker.geode?v=288">Скачать GD tracker 2.8.8 ↓</a></div>
+<div class="actions"><a download href="horyss.gd-tracker.geode?v=289">Скачать GD tracker 2.8.9 ↓</a></div>
 <ol>
   <li>Установи <a href="https://geode-sdk.org/">Geode</a>. В каталоге модов установи <b>Death Tracker</b> и <b>Level ID API</b>.</li>
   <li>Закрой игру. Скопируй файл <code>.geode</code> в <code>Geometry Dash\geode\mods</code>. Запусти игру.</li>
@@ -81,6 +81,7 @@ code{font-size:.9em;color:#e3daf7}nav a{text-decoration:none}
   <li><b>Поиск ранов</b> → введи старт и финиш в процентах.</li>
   <li><b>Статистика уровня</b> → нажми на плейтайм или рекорд с нуля для подробностей.</li>
 </ul>
-<p>Мод отправляет статистику после выхода из уровня и при сохранении изменений. Если данные не обновились, нажми ↻ и проверь заморозку статистики.</p>
+<p>Мод отправляет статистику после выхода из уровня и при сохранении изменений. При временной потере связи он повторяет отправку через 5, 15, 45 и 120 секунд, затем каждые 5 минут. Если закрыть игру до отправки, мод возобновит синхронизацию при следующем запуске с тем же профилем.</p>
+<p>Загрузку иконок и операции с историей мод не повторяет автоматически. Если связь прервалась, проверь результат на сайте перед повторной попыткой.</p>
 </section>
 </main></body></html>

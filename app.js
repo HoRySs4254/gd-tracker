@@ -9,9 +9,19 @@ const player=accountName(), owner=player.toLowerCase()==='horyss',prefix='#playe
 const cloud=!owner||trackerConfig.cloudOwner;
 async function rpc(method,args={}){
  if(!trackerConfig.api)throw Error('Общая база пока не подключена');
- const r=await fetch(trackerConfig.api+'/rest/v1/rpc/gd_'+method,{method:'POST',headers:{apikey:trackerConfig.publishable,'Content-Type':'application/json'},body:JSON.stringify(args),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});
- if(!r.ok)throw Error('Ошибка подключения');
- return r.json();
+ const reads=method==='read'||method==='list';
+ for(let attempt=0;;attempt++){
+   let r;
+   try{
+     r=await fetch(trackerConfig.api+'/rest/v1/rpc/gd_'+method,{method:'POST',headers:{apikey:trackerConfig.publishable,'Content-Type':'application/json'},body:JSON.stringify(args),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)});
+     if(r.ok)return await r.json();
+   }catch(error){
+     if(error instanceof SyntaxError)throw Error('Некорректный ответ сервера');
+   }
+   if(!reads||attempt>=2||!navigator.onLine||(r&&!r.ok&&![408,502,503,504].includes(r.status)))
+     throw Error('Не удалось обновить данные. Проверьте подключение и нажмите ↻.');
+   await new Promise(resolve=>setTimeout(resolve,attempt?3000:800));
+ }
 }
 window.addEventListener('hashchange',()=>{if(player!==accountName())location.reload()});
 const el=id=>document.getElementById(id);
@@ -37,11 +47,12 @@ if(!player){
          links.dataset.names=players.join(',');
        }
        el('directory').hidden=!players.length;
-     }catch{el('directory').hidden=true}
+    }catch{/* Keep the last successfully loaded directory. */}
      finally{busy=false}
    }
    loadDirectory();
    document.addEventListener('visibilitychange',loadDirectory);
+   window.addEventListener('online',loadDirectory);
    setInterval(loadDirectory,60000);
  }
  return;
@@ -1624,6 +1635,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   let lastDate=playerDate();
   function poll(){if(!active&&!document.hidden&&Date.now()-lastTop>=900000&&state.snapshot)showHome([...state.analysis.values()]);if(active&&!document.hidden&&state.autoRefresh)banner(active);if(!document.hidden&&lastDate!==playerDate()){lastDate=playerDate();render()}if(state.autoRefresh&&!document.hidden)refresh(false)}
   window.setInterval(poll,60000);
+  window.addEventListener('online',poll);
   document.addEventListener('visibilitychange',poll);
   const sparks=document.createElement('div');
   sparks.className='sparks';sparks.setAttribute('aria-hidden','true');

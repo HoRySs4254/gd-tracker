@@ -288,7 +288,7 @@ details[open] .detail{animation:rise .28s ease-out}
 #timeDialog th:first-child{text-align:left;width:27%}
 #timeDialog th small{display:block;font-size:12px}
 #timeDialog thead th{color:#c3becf;font-size:13px;line-height:1.25;vertical-align:bottom}
-#timeDialog tfoot :is(th,td){color:#dccaff;font-weight:600;border:0}
+#timeDialog tfoot :is(th,td){color:var(--level-accent);font-weight:600;border:0}
 #timeDialog p{color:var(--muted);font-size:13px;margin:10px 0 0}
 #timeDialog tbody td:nth-child(2){font-weight:600}
 @media(max-width:540px){#timeDialog{padding:15px 10px}#timeDialog table{font-size:12px}#timeDialog :is(th,td){padding:10px 1px}#timeDialog thead th,#timeDialog th small{font-size:11px}#timeDialog h2{font-size:18px}}
@@ -298,10 +298,10 @@ details[open] .detail{animation:rise .28s ease-out}
 .heatHead,.heatInfo,.heatFoot,.heatInfo>div,.heatFoot small{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .heatHead,.heatInfo,.heatFoot{justify-content:space-between}
 .heatInfo{margin:16px 0;font-size:13px;color:var(--muted)}
-.heatInfo button{padding:5px 9px;background:#262133;color:#d9c6ff;font-size:13px}
-.heatInfo button:hover{background:#403055}
+.heatInfo button{padding:5px 9px;background:var(--wash);color:var(--level-accent);font-size:13px}
+.heatInfo button:hover{background:var(--edge)}
 .heatInfo button span{margin-left:5px;color:#c4bdce}
-.heatInfo output{color:#e1d3ff;font-size:15px;font-weight:600}
+.heatInfo output{color:var(--level-accent);font-size:15px;font-weight:600}
 
 
 
@@ -316,7 +316,7 @@ details[open] .detail{animation:rise .28s ease-out}
 #recordRows>div>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #recordRows i{font-style:normal;color:var(--muted)}
 #recordRows span{font-weight:600}
-#recordRows>div:first-child span:last-child{background:#c9aeff;color:#160f22;border-radius:6px;padding:2px 7px}
+#recordRows>div:first-child span:last-child{background:var(--level-accent);color:#160f22;border-radius:6px;padding:2px 7px}
 @media(max-width:540px){#recordDialog{padding:18px}#recordRows>div{grid-template-columns:1fr;gap:5px}#recordHeading{font-size:18px}}
 @media(prefers-reduced-motion:no-preference){#recordDialog[open]{animation:rise .2s ease-out}}
 
@@ -338,9 +338,9 @@ summary.row{padding-block:10px}
 .ticks i{position:absolute;right:calc(100% + 10px);transform:translateY(-50%);font-style:normal;white-space:nowrap}
 .bars{display:flex;cursor:crosshair;touch-action:pan-y}
 .bars>span{display:flex;align-items:end;justify-content:center;flex:1}
-.bars i{width:76%;max-width:28px;background:linear-gradient(#c9a6ff,#8563d6);border-radius:4px 4px 0 0}
-.bars .lit{background:#c297ff20}
-.bars .lit i{background:#edddff;box-shadow:0 0 12px #a77eff50}
+.bars i{width:76%;max-width:28px;background:linear-gradient(var(--level-accent),color-mix(in srgb,var(--level-accent) 60%,#181920));border-radius:4px 4px 0 0}
+.bars .lit{background:color-mix(in srgb,var(--level-accent) 13%,transparent)}
+.bars .lit i{background:color-mix(in srgb,var(--level-accent) 55%,white);box-shadow:0 0 12px color-mix(in srgb,var(--level-accent) 32%,transparent)}
 .axis span{position:absolute;top:calc(100% + 7px);transform:translateX(-50%)}
 .heatFoot select{background:#22202a;padding:6px 10px;font-size:13px}
 @media(max-width:600px){.plot{margin-left:34px;font-size:11px}.axis span:nth-child(even){display:none}.bars i{border-radius:2px 2px 0 0}}
