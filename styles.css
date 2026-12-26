@@ -217,14 +217,16 @@ details[open] .detail{animation:rise .28s ease-out}
 .categories button:hover{background:none;color:white}
 .categories [aria-pressed=true]{color:var(--violet);border-color:currentColor}
 #cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.favoriteMark{position:absolute;top:12px;right:45px;color:#ffdb81;background:#20180cce;border-radius:50%;width:26px;height:26px;text-align:center;font-size:18px;line-height:26px}
-.levelCard:has(.favoriteMark){padding-top:50px}
 .levelCard{position:relative;isolation:isolate;overflow:hidden;border:1px solid #ffffff20;background:linear-gradient(120deg,#302343,#191722);border-radius:16px;min-height:158px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;transition:border-color .2s,transform .2s}
 .levelCard img,.levelCard:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .levelCard:before{content:"";z-index:-1;background:linear-gradient(180deg,#100e1722,#100e17ee),linear-gradient(95deg,#100e1766,transparent)}
 .levelCard b{font-size:23px;letter-spacing:-.03em;line-height:1.22;overflow-wrap:anywhere}
-.levelCard small{color:#e2dbee;margin-top:6px}
-.levelCard:after{content:"↗";position:absolute;right:17px;top:11px;font-size:20px;text-shadow:0 1px 5px #000}
+.levelCard small{position:absolute;top:14px;right:14px;background:#100e17cc;color:white;padding:6px 10px;border-radius:9px;font-weight:650;font-variant-numeric:tabular-nums;opacity:0}
+.levelCard:is(:focus-visible,.revealed) small{opacity:1}
+@media(hover:hover){.levelCard:hover small{opacity:1}}
+@media(prefers-reduced-motion:no-preference){.levelCard small{transition:opacity .2s}}
+.showcaseLink{display:inline-flex;margin-top:16px;padding:10px 16px;border-radius:12px;background:var(--violet);color:#17131e;text-decoration:none;font-size:14px;font-weight:750}
+.showcaseLink:hover{filter:brightness(1.1)}
 .levelCard:hover{border-color:var(--violet)}
 @media(prefers-reduced-motion:no-preference){.levelCard:hover{transform:translateY(-3px)}.levelCard,#home{animation:rise .3s ease-out}}
 @media(max-width:640px){.plans,#cards{grid-template-columns:1fr;gap:20px}.intro{gap:6px}.streak strong{font-size:17px;gap:4px}.intro h1{font-size:36px}.streak small,#profile{font-size:12px}.plans{padding-bottom:15px}.levelCard{min-height:138px}#backHome{padding:0;border:0;font-size:12px}.brand{gap:5px}.brand img{width:24px;height:24px}nav{gap:7px}}
@@ -353,16 +355,12 @@ summary.row{padding-block:10px}
 #victory{display:inline-flex;position:relative;align-items:center;gap:6px;vertical-align:top;margin:0 0 14px 8px;padding:4px 10px;color:var(--gold);background:#201708eb;border:1px solid #ffdc9045;border-radius:8px;font-size:13px;font-weight:600}
 #victory i{position:absolute;left:48%;top:30%;width:4px;height:7px;opacity:0;background:#ffe0a2;border-radius:1px;pointer-events:none}
 #victory i:nth-child(odd){background:#c9a0ff;width:5px;height:5px}
-.cardProgress{display:block;position:relative;height:3px;background:#ffffff25;border-radius:3px;margin-top:15px;overflow:hidden}
-.cardProgress:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--extent);background:linear-gradient(90deg,#9770ff,#e1caff);border-radius:inherit}
-.won .cardProgress:before{background:var(--gold)}
 .levelCard.won{border-color:#ffda8b55}
 .won:after{content:"✓";color:var(--gold)}
 .facts strong{font-variant-numeric:tabular-nums}
 @media(max-width:800px){.pbTag{font-size:11px;gap:3px}.pbDay .date{padding-left:6px}}
 @media(max-width:600px){.pbTag{font-size:10px;white-space:normal;line-height:1.2}.pbDay .date{padding-left:4px}.pbTag .cup{display:none}#victory{margin-left:4px;font-size:12px}}
 @media(prefers-reduced-motion:no-preference){
- .cardProgress:before{transform-origin:left;animation:stretchProgress .68s cubic-bezier(.2,.7,.25,1) both}
  .revealing strong{animation:rise .35s ease-out}
  @keyframes stretchProgress{from{transform:scaleX(0)}}
  .pbDay summary{transition:background-color .2s}
@@ -479,7 +477,6 @@ body{isolation:isolate}
 #view.cleared .segment i{background:linear-gradient(90deg,#c99447,#ffe9ab)}
 
 .levelCard.won{box-shadow:inset 0 0 0 1px #ffdb8155}
-.levelCard.won:after{content:"✓ 100%";font-size:12px;border-radius:20px;padding:4px 10px;background:#20180cee}
 
 @property --level-accent{syntax:"<color>";inherits:true;initial-value:#c3a5ff}
 #view,.sparks{--violet:var(--level-accent,#c3a5ff)}
@@ -682,19 +679,16 @@ dialog,#searchLevel,#timeLevel,#recordLevel{--violet:var(--level-accent);color:v
   .chanceModes button{flex:auto;font-size:13px;padding:9px 5px}
   #periodPicker{padding:15px}
 }
-.dreamRank{position:absolute;top:clamp(16px,2.4vw,32px);right:clamp(16px,2.4vw,32px);background:#100e16db;color:#ffe3a2;border:1px solid #ffe3a270;border-radius:12px;padding:8px 16px;font-weight:750;font-size:clamp(16px,2vw,24px);text-decoration:none}
-.dreamRank:is(:hover,:focus-visible){background:#ffe3a2;color:#17131e}
+.dreamRank{position:absolute;top:clamp(16px,2.4vw,32px);right:clamp(16px,2.4vw,32px);background:#100e16db;color:var(--dream-accent,#eee);border:1px solid currentColor;border-radius:12px;padding:8px 16px;font-weight:750;font-size:clamp(16px,2vw,24px);text-decoration:none}
+.dreamRank:is(:hover,:focus-visible){background:var(--dream-accent,#eee);color:#17131e}
 .dreamLight{display:none;position:absolute;inset:-15%;width:130%;height:130%;opacity:0;filter:blur(7vmax) saturate(1.65) contrast(1.1) brightness(.42)}
 .dreamLight.neutral{filter:blur(7vmax) grayscale(1) contrast(1.18) brightness(.84)}
-.dreamSlide.neutral h2,.dreamSlide.neutral .dreamRank{color:#e1e2e5}
-.dreamSlide.neutral .dreamRank{background:#0b0b0dd9;border-color:#ffffff60}
-.dreamSlide.neutral .dreamRank:is(:hover,:focus-visible){background:#e1e2e5;color:#111}
 body:has(#home:not([hidden])) .dreamLight{display:block}
 @media(prefers-reduced-motion:no-preference){.dreamLight{transition:opacity 1.2s ease-in-out}}
 .dreamBanner{position:relative;display:flex;isolation:isolate;overflow:hidden;flex-direction:column;justify-content:end;align-items:flex-start;gap:12px;color:#fff;text-decoration:none;min-height:clamp(350px,42vw,540px);padding:clamp(24px,5vw,62px);border:1px solid #ffffff26;border-radius:24px;background:radial-gradient(ellipse at 82% 18%,var(--violet),transparent 65%),linear-gradient(130deg,#17131f,#423569)}
 .dreamBanner img,.dreamBanner:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .dreamBanner:before{content:"";z-index:-1;background:linear-gradient(0deg,#07070bf5,transparent 90%),linear-gradient(70deg,#07070b88,transparent)}
-.dreamBanner h2{color:#ffe3a2;font-size:clamp(14px,1.6vw,19px);letter-spacing:.08em;text-transform:uppercase}
+.dreamBanner h2{color:var(--dream-accent,#eee);font-size:clamp(14px,1.6vw,19px);letter-spacing:.08em;text-transform:uppercase}
 .dreamBanner strong{max-width:100%;overflow-wrap:anywhere;letter-spacing:-.045em;line-height:1.04;font-size:clamp(40px,7vw,86px)}
 .dreamBanner span{color:#ffffffce;max-width:100%;overflow-wrap:anywhere}
 a.dreamBanner:hover{border-color:var(--violet)}
@@ -703,7 +697,6 @@ a.dreamBanner:hover{border-color:var(--violet)}
 .partGrid b{font-size:24px}
 .partGrid small{color:#eeeef6}
 
-.cardRank{position:absolute;top:15px;left:16px;background:#100d19ba;color:white;padding:3px 8px;border-radius:6px;font-size:13px}
 .intro>div:first-child{min-width:0}
 
 #findPlayer:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}#findPlayer input{width:min(235px,100%);font-weight:400}#findPlayer button{background:#30253f;padding:14px 18px;color:#e1cfff}#findPlayer button:hover{background:#423155}
@@ -711,7 +704,6 @@ body:has(#home:not([hidden])){--bg:var(--profile-bg,#0d0e12);--surface:var(--pro
 body:has(#home:not([hidden])) .sparks{--violet:inherit}
 body.customTheme .levelCard,body.customTheme .plans li:not(.blank){background:linear-gradient(115deg,color-mix(in srgb,var(--violet) 16%,var(--surface)),var(--surface));border-color:color-mix(in srgb,var(--violet) 28%,var(--surface))}
 body.customTheme .plans li:not(.blank):after{background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 91%,transparent),color-mix(in srgb,var(--surface) 36%,transparent) 72%,color-mix(in srgb,var(--surface) 80%,transparent))}
-body.customTheme .levelCard:not(.won) .cardProgress:before{background:var(--violet)}
 html{overflow-x:clip}
 body.customTheme .intro:before{background:radial-gradient(ellipse at 48% -15%,color-mix(in srgb,var(--violet) 23%,transparent),transparent 72%)}
 @media(min-width:960px){#view .facts.finishedFacts{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto;grid-auto-flow:row}}

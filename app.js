@@ -1012,14 +1012,28 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     });
     return {li,request};
   }
+  let topGeneration=0;
   function paintTop(){
+    const generation=++topGeneration;
     const parent=$('hardest');parent.replaceChildren();
     const seen=new Set();
     const order=['Auto','Easy','Normal','Hard','Harder','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon'];
     const extra=[...state.analysis.values()].filter(isComplete).sort((a,b)=>
       order.indexOf(b.difficulty)-order.indexOf(a.difficulty));
-    const rows=[];
-    function numberRows(){
+    const candidates=[];
+    for(const entry of [...top,...extra]){
+      const key=norm(entry.name);
+      if(seen.has(key))continue;
+      seen.add(key);
+      candidates.push({...entry});
+    }
+    parent.parentElement.hidden=!candidates.length;
+    function display(){
+      parent.replaceChildren();
+      const rows=candidates.slice(0,5).map(entry=>{
+        const {li}=planRow(parent,entry.key?{name:entry.name,id:entry.gdId,difficulty:entry.difficulty}:entry.name,entry.placement);
+        return {li,placement:entry.placement,difficulty:entry.difficulty};
+      });
       let rank=0,previous='';
       for(const row of rows){
         const group=row.placement?'':row.difficulty;
@@ -1029,26 +1043,14 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         previous=group;
       }
     }
-    for(const entry of [...top,...extra]){
-      const key=norm(entry.name);
-      if(seen.has(key))continue;
-      seen.add(key);
-      const {li,request}=planRow(parent,entry.key?{name:entry.name,id:entry.gdId,difficulty:entry.difficulty}:entry.name,entry.placement);
-      rows.push({li,request,placement:entry.placement,difficulty:entry.difficulty});
-      if(seen.size===5)break;
-    }
-    parent.parentElement.hidden=!seen.size;
-    numberRows();
-    // A tracked completion can have a GDL rank even without a linked GDL account.
-    Promise.all(rows.map(async row=>{
-      if(!row.placement)row.placement=(await row.request)?.placement;
+    display();
+    const initial=candidates.slice(0,5);
+    Promise.all(candidates.map(async row=>{
+      if(!row.placement)row.placement=(await goalInfo(norm(row.name),row))?.placement;
     })).then(()=>{
-      if(!rows.length||rows[0].li.parentElement!==parent)return;
-      rows.sort((a,b)=>(a.placement||Infinity)-(b.placement||Infinity));
-      numberRows();
-      rows.forEach(({li},i)=>{
-        if(parent.children[i]!==li)parent.insertBefore(li,parent.children[i]);
-      });
+      if(generation!==topGeneration)return;
+      candidates.sort((a,b)=>(a.placement||Infinity)-(b.placement||Infinity));
+      if(initial.some((row,i)=>row!==candidates[i]||row.key&&row.placement))display();
     });
   }
   async function updateTop(force=false){
@@ -1221,8 +1223,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       const image=banner.querySelector('img');
       if(!image){dreamReady=false;updateDreamLight();return}
       // When sampling is blocked, the original cover can still supply the backdrop.
-      const neutral=await neutralCover(image)??gdId===75206202;
+      const [gray,color]=await Promise.all([neutralCover(image),coverAccent(image)]);
+      const neutral=gray??gdId===75206202;
       if(!banner.isConnected||slide.inert)return;
+      slide.style.setProperty('--dream-accent',neutral?'#e1e2e5':color);
       lightIndex=1-lightIndex;
       const dreamLight=dreamLights[lightIndex],ctx=dreamLight.getContext('2d');
       if(!ctx)return;
@@ -1251,26 +1255,21 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     for(const level of selected){
       const a=document.createElement('a');
       a.className=completed?'levelCard won':'levelCard';a.href=linkTo(level);
-      a.innerHTML='<b>'+esc(level.name)+'</b><small>'+pct(level.totals.bestFromZeroUnits)+' с нуля · '+formatSpan(level.totals.playtimeNs)+'</small>';
-      const bar=document.createElement('span');
-      bar.className='cardProgress';
-      bar.setAttribute('aria-hidden','true');
-      bar.style.setProperty('--extent',Math.min(100,Math.max(0,level.totals.bestFromZeroUnits/UNITS))+'%');
-      a.append(bar);
-      if(!completed&&level.favorite){
-        const star=document.createElement('span');
-        star.className='favoriteMark';
-        star.textContent='★';
-        star.title='Приоритет игрока';
-        star.setAttribute('role','img');
-        star.setAttribute('aria-label',star.title);
-        a.append(star);
-      }
+      const seconds=Math.floor(level.totals.playtimeNs/1e9);
+      const time=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+      a.innerHTML='<b>'+esc(level.name)+'</b><small>'+pct(level.totals.bestFromZeroUnits)+' · '+time+'</small>';
+      let touch=false;
+      a.onpointerdown=e=>{touch=e.pointerType==='touch'};
+      a.onclick=e=>{
+        if(touch&&e.detail&&!a.classList.contains('revealed')){
+          e.preventDefault();
+          cards.querySelector('.revealed')?.classList.remove('revealed');
+          a.classList.add('revealed');
+        }
+        touch=false;
+      };
+      a.onblur=()=>a.classList.remove('revealed');
       cards.append(a);
-      getDemon(level.gdId).then(info=>{
-        if(!a.isConnected||(!info&&!level.difficulty))return;
-        const badge=document.createElement("span");badge.className="cardRank";badge.textContent=info?"#"+info.placement+" GDL":level.difficulty;a.append(badge);
-      });
       cardCover(a,level);
     }
     if(!selected.length)cards.innerHTML='<p class="blank">'+(completed?'Пока нет пройденных уровней со статистикой.':'Пока нет уровней в процессе.')+'</p>';
@@ -1403,7 +1402,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     });
   }
   const colors=new Map();
-  async function accent(image,token){
+  async function coverAccent(image){
     let color=colors.get(image.src);
     if(!color){
       try{
@@ -1431,6 +1430,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       color=color||'#c3a5ff';
       colors.set(image.src,color);
     }
+    return color;
+  }
+  async function accent(image,token){
+    const color=await coverAccent(image);
     if(token===bannerKey)document.body.style.setProperty('--level-accent',color);
   }
   function showCover(image){
@@ -1475,6 +1478,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
 
   async function banner(level){
+    const videos=state.snapshot?.homeVideos;
+    const manual=videos?.['$video:'+level.gdId]??videos?.[norm(level.name)];
+    if(typeof manual==='string'&&/^[\w-]{11}$/.test(manual))level={...level,showcase:'https://youtu.be/'+manual};
     const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase,level.bannerUrl,level.difficulty,preferGDL(level)]);
     if(token===bannerKey&&Date.now()-lastBanner<1800000)return;
     const same=token===bannerKey;
@@ -1485,6 +1491,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       if(!calm.matches)hero.querySelector('.caption').animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:400,easing:'ease-out'});
       rank.hidden=!level.difficulty;rank.textContent=level.difficulty||'';rank.removeAttribute('href');rank.title='';
       title.textContent=level.name;
+      hero.querySelector('.showcaseLink')?.remove();
       document.title=level.name+' · GD tracker';
       if(level.showcase){
         try{
@@ -1494,8 +1501,9 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
             link.href=url.href;
             link.target='_blank';link.rel='noopener noreferrer';
             link.title='Смотреть шоукейс';
-            link.textContent=level.name;
-            title.replaceChildren(link);
+            link.textContent='▶ Смотреть шоукейс';
+            link.className='showcaseLink';
+            title.after(link);
           }
         }catch{}
       }
