@@ -217,6 +217,8 @@ details[open] .detail{animation:rise .28s ease-out}
 .categories button:hover{background:none;color:white}
 .categories [aria-pressed=true]{color:var(--violet);border-color:currentColor}
 #cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.favoriteMark{position:absolute;top:12px;right:45px;color:#ffdb81;background:#20180cce;border-radius:50%;width:26px;height:26px;text-align:center;font-size:18px;line-height:26px}
+.levelCard:has(.favoriteMark){padding-top:50px}
 .levelCard{position:relative;isolation:isolate;overflow:hidden;border:1px solid #ffffff20;background:linear-gradient(120deg,#302343,#191722);border-radius:16px;min-height:158px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;transition:border-color .2s,transform .2s}
 .levelCard img,.levelCard:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .levelCard:before{content:"";z-index:-1;background:linear-gradient(180deg,#100e1722,#100e17ee),linear-gradient(95deg,#100e1766,transparent)}
@@ -594,6 +596,27 @@ dialog,#searchLevel,#timeLevel,#recordLevel{--violet:var(--level-accent);color:v
 
 .partMap{margin:28px 0 42px}
 .partMap p{color:var(--muted);font-size:14px}
+.chance{margin-top:12px;padding:18px 20px;border-radius:14px;background:color-mix(in srgb,var(--violet) 9%,#19191f);border:1px solid color-mix(in srgb,var(--violet) 22%,transparent)}
+.chance>div{display:flex;align-items:center;justify-content:space-between;gap:6px 18px;flex-wrap:wrap}
+.chance strong{color:var(--violet);font-size:clamp(23px,3vw,32px);font-variant-numeric:tabular-nums}
+.chance p{line-height:1.55;margin:6px 0 0}
+#dream{position:relative;margin-top:clamp(28px,5vw,62px)}
+.dreamRank{position:absolute;top:clamp(16px,2.4vw,32px);right:clamp(16px,2.4vw,32px);background:#100e16db;color:#ffe3a2;border:1px solid #ffe3a270;border-radius:12px;padding:8px 16px;font-weight:750;font-size:clamp(16px,2vw,24px);text-decoration:none}
+.dreamRank:is(:hover,:focus-visible){background:#ffe3a2;color:#17131e}
+.dreamLight{display:none;position:absolute;inset:-15%;width:130%;height:130%;opacity:0;filter:blur(7vmax) saturate(1.65) contrast(1.1) brightness(.42)}
+.dreamLight.neutral{filter:blur(7vmax) grayscale(1) contrast(1.18) brightness(.84)}
+#dream.neutral h2,#dream.neutral .dreamRank{color:#e1e2e5}
+#dream.neutral .dreamRank{background:#0b0b0dd9;border-color:#ffffff60}
+#dream.neutral .dreamRank:is(:hover,:focus-visible){background:#e1e2e5;color:#111}
+body:has(#home:not([hidden])) .dreamLight{display:block}
+@media(prefers-reduced-motion:no-preference){.dreamLight{transition:opacity 1.2s ease-in-out}}
+.dreamBanner{position:relative;display:flex;isolation:isolate;overflow:hidden;flex-direction:column;justify-content:end;align-items:flex-start;gap:12px;color:#fff;text-decoration:none;min-height:clamp(350px,42vw,540px);padding:clamp(24px,5vw,62px);border:1px solid #ffffff26;border-radius:24px;background:radial-gradient(ellipse at 82% 18%,var(--violet),transparent 65%),linear-gradient(130deg,#17131f,#423569)}
+.dreamBanner img,.dreamBanner:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.dreamBanner:before{content:"";z-index:-1;background:linear-gradient(0deg,#07070bf5,transparent 90%),linear-gradient(70deg,#07070b88,transparent)}
+.dreamBanner h2{color:#ffe3a2;font-size:clamp(14px,1.6vw,19px);letter-spacing:.08em;text-transform:uppercase}
+.dreamBanner strong{max-width:100%;overflow-wrap:anywhere;letter-spacing:-.045em;line-height:1.04;font-size:clamp(40px,7vw,86px)}
+.dreamBanner span{color:#ffffffce;max-width:100%;overflow-wrap:anywhere}
+a.dreamBanner:hover{border-color:var(--violet)}
 .partGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,45%),1fr));gap:8px}
 .partGrid>div{background:color-mix(in srgb,var(--violet) var(--strength),#19191f);border-radius:12px;padding:14px;display:grid;gap:4px}
 .partGrid b{font-size:24px}
