@@ -692,7 +692,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
   }
   const MAX_COVER_RUNS=10;
-  function chanceEstimate(parts){
+  function chanceEstimate(parts,period){
     if(parts.at(-1)?.end!==100||parts.some((p,i)=>p.start!==(i?parts[i-1].end:0)))return null;
     const box=document.createElement('div');
     box.className='chance';
@@ -706,10 +706,55 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       value=probability<1e-8?'&lt; 0,000001%':probability===1?'100%':
         probability>=.99995?'&gt; 99,99%':'≈ '+(100*probability).toLocaleString('ru-RU',{maximumSignificantDigits:4})+'%';
       if(min<20)note='Мало данных: на одном из партов меньше 20 заходов. ';
-      note+='Перемножаем доли успешных заходов на все парты за всё время. На попытке с нуля результат может отличаться от тренировок со StartPos.';
+      note+='Перемножаем доли успешных заходов на все парты за '+period+'. На попытке с нуля результат может отличаться от тренировок со StartPos.';
     }
     box.innerHTML='<div><b>Шанс прохождения с нуля</b><strong>'+value+'</strong></div><p>'+note+'</p>';
     return box;
+  }
+  let partPeriod=null;
+  function renderConsistency(level,won){
+    const {parts,partDays}=level.totals;
+    const validCount=(n,i,arr)=>Number.isSafeInteger(n)&&n>=0&&(!(i%2)||n<=arr[i-1]);
+    if(!Array.isArray(parts)||!parts.length||parts.length>100||!parts.every(p=>p&&
+      [p.start,p.end].every(n=>Number.isFinite(n)&&Math.round(n*1e6)/1e6===n)&&
+      p.start>=0&&p.start<p.end&&p.end<=100&&[p.entered,p.passed].every(validCount)))return;
+    const dates=[...level.days.keys()].filter(key=>{
+      const counts=partDays?.[key];
+      return Array.isArray(counts)&&counts.length===2*parts.length&&counts.every(validCount);
+    }).sort().reverse();
+    const section=document.createElement('section');
+    section.className='partMap';
+    section.innerHTML='<div class="partHeader"><h2>Консистент</h2><select id="partPeriod" aria-label="Период консистента и шанса прохождения"></select></div><p>Сколько раз ты прошёл парт из всех заходов на него. Для StartPos допускается старт на 0,01% позже границы. Первый парт считается только с нуля.</p><div class="partResults" aria-live="polite"></div>';
+    const select=section.querySelector('select'),results=section.lastElementChild;
+    for(const date of dates)select.add(new Option(formatDayTitle(date),date));
+    select.add(new Option('Все дни','all'));
+    select.disabled=!dates.length;
+    if(partPeriod==='all'||dates.includes(partPeriod))select.value=partPeriod;
+    else partPeriod=null;
+    const bounds=[...new Set(parts.flatMap(p=>[p.start,p.end]))];
+    const boundary=n=>bounds.some(x=>x!==n&&x.toFixed(2)===n.toFixed(2))?String(n):String(Number(n.toFixed(2)));
+    function draw(){
+      const key=select.value,all=key==='all';
+      const counts=all?null:partDays[key];
+      const rows=all?parts:parts.map((p,i)=>({...p,entered:counts[2*i],passed:counts[2*i+1]}));
+      const grid=document.createElement('div');
+      grid.className='partGrid';
+      for(const {start,end,entered,passed} of rows){
+        const cell=document.createElement('div');
+        const ratio=entered?passed/entered:0;
+        cell.style.setProperty('--strength',(entered?6+ratio*38:0)+'%');
+        cell.innerHTML='<span title="'+start+' – '+end+'%">'+boundary(start)+' – '+boundary(end)+'%</span><b>'+(entered?Math.round(100*ratio)+'%':'—')+'</b><small>'+(entered?number(passed)+' из '+number(entered):'Нет заходов')+'</small>';
+        grid.append(cell);
+      }
+      results.replaceChildren(grid);
+      if(!won){
+        const chance=chanceEstimate(rows,all?'все дни':formatDayTitle(key));
+        if(chance)results.append(chance);
+      }
+    }
+    select.onchange=()=>{partPeriod=select.value;draw()};
+    draw();
+    $('overall').append(section);
   }
   function overview(level){
     const t={...level.totals,milestones:level.totals.milestones?.filter(m=>m.steps.length<=MAX_COVER_RUNS)}, best=t.bestResult;
@@ -747,28 +792,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       slide(list,show,()=>list.hidden=!show);
     };
     revealFacts(level,counted,streak);
-    if(Array.isArray(t.parts)&&t.parts.length&&t.parts.length<=100&&t.parts.every(p=>p&&typeof p==='object')){
-      const section=document.createElement('section');
-      section.className='partMap';
-      section.innerHTML='<h2>Консистент</h2><p>Сколько раз ты прошёл парт из всех заходов на него. Для StartPos допускается старт на 0,01% позже границы. Первый парт считается только с нуля.</p><div class="partGrid"></div>';
-      const grid=section.lastElementChild;
-      const bounds=[...new Set(t.parts.flatMap(p=>[p.start,p.end]).filter(Number.isFinite))];
-      const boundary=n=>bounds.some(x=>x!==n&&x.toFixed(2)===n.toFixed(2))?String(n):String(Number(n.toFixed(2)));
-      for(const {start,end,entered,passed} of t.parts){
-        if(![start,end].every(n=>Number.isFinite(n)&&Math.round(n*1e6)/1e6===n)||
-           ![entered,passed].every(Number.isSafeInteger)||start<0||start>=end||end>100||entered<passed||passed<0)continue;
-        const cell=document.createElement('div');
-        const ratio=entered?passed/entered:0;
-        cell.style.setProperty('--strength',(entered?6+ratio*38:0)+'%');
-        cell.innerHTML='<span title="'+start+' – '+end+'%">'+boundary(start)+' – '+boundary(end)+'%</span><b>'+(entered?Math.round(100*ratio)+'%':'—')+'</b><small>'+(entered?number(passed)+' из '+number(entered):'Нет заходов')+'</small>';
-        grid.append(cell);
-      }
-      if(!won&&grid.childElementCount===t.parts.length){
-        const chance=chanceEstimate(t.parts);
-        if(chance)section.append(chance);
-      }
-      if(grid.childElementCount)$('overall').append(section);
-    }
+    renderConsistency(level,won);
     if($('recordButton'))$('recordButton').onclick=()=>recordHistory(level);
     if($('recordDialog').open&&t.records)recordHistory(level);
     if($('playtime'))$('playtime').onclick=()=>timeBreakdown(level);
@@ -1312,6 +1336,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       $('cover').replaceChildren();document.body.style.removeProperty('--level-accent');
       active=null;bannerKey='';showHome(list);return;
     }
+    if(active?.key!==target.key)partPeriod=null;
     active=target;
     if($('runSearch').open)queryRuns();
     current=active.key;

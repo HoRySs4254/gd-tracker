@@ -595,6 +595,11 @@ dialog,#searchLevel,#timeLevel,#recordLevel{--violet:var(--level-accent);color:v
 #findPlayer{margin:18px auto}
 
 .partMap{margin:28px 0 42px}
+.partHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.partHeader h2{margin:0}
+#partPeriod{max-width:100%;padding:9px 12px;color:var(--ink);background:var(--surface);border:1px solid var(--edge);font-size:15px}
+#partPeriod:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#partPeriod:disabled{color:var(--muted);cursor:default}
 .partMap p{color:var(--muted);font-size:14px}
 .chance{margin-top:12px;padding:18px 20px;border-radius:14px;background:color-mix(in srgb,var(--violet) 9%,#19191f);border:1px solid color-mix(in srgb,var(--violet) 22%,transparent)}
 .chance>div{display:flex;align-items:center;justify-content:space-between;gap:6px 18px;flex-wrap:wrap}
