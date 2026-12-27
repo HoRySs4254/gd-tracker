@@ -284,7 +284,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
 
 
   function applySnapshot(data,status){
-    const map=new Map(data.levels.map(l=>[l.key,unpack(l)]));
+    const includeDeathTime=data.homeVideos?.$includeDeathTime===true;
+    const map=new Map(data.levels.map(l=>[l.key,unpack(l,includeDeathTime)]));
     showIcons(data.homeVideos?.$icons);
     const theme=data.homeVideos?.$theme;
     for(const [key,property] of [['bg','--profile-bg'],['panel','--profile-panel'],['accent','--profile-accent']]){
@@ -299,10 +300,11 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     document.body.classList.toggle('customTheme',!!theme);
     state.analysis=map; state.snapshot=data; state.receivedAt=status.receivedAt;
   }
-  const playtimeWithDeaths=entry=>(entry.playtimeNs||0)+(entry.deadNs||0);
-  function unpack(raw) {
+  function unpack(raw,includeDeathTime) {
     const {key,name}=raw;
-    const totals={...raw.totals,playtimeNs:playtimeWithDeaths(raw.totals)};
+    const playtime=entry=>(entry.playtimeNs||0)+(includeDeathTime?entry.deadNs||0:0);
+    const totals={...raw.totals,includeDeathTime,playtimeNs:playtime(raw.totals)};
+    if(totals.versions)totals.versions=totals.versions.map(v=>({...v,playtimeNs:playtime(v)}));
     const days=new Map();
     const prior=new Map();
     for(const d of [...raw.days].sort((a,b)=>a.dayKey.localeCompare(b.dayKey))){
@@ -318,7 +320,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         return {startUnits,attempts,endStats,bestEnd:endStats[0].endUnits,bestEndCount:endStats[0].count,
           sourceKey:key,sourceName:name,bestTs:0,bestStartedAt:null};
       });
-      const day={...d,improved,playtimeNs:playtimeWithDeaths(d),rows,firstTs:0,lastTs:0};
+      const day={...d,improved,playtimeNs:playtime(d),rows,firstTs:0,lastTs:0};
       finalizeBucket(day);
       days.set(day.dayKey,day);
     }
@@ -427,7 +429,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function details(el){
     const d=active.days.get(el.dataset.day);
     const box=el.querySelector('.detail');
-    box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · Из плейтайма после смерти '+formatSpan(d.deadNs)+'</p>';
+    box.innerHTML='<p>С нуля '+pct(d.dayFromZeroUnits)+' · Рекорд к этому дню '+pct(d.recordFromZeroUnits)+' · Сессий '+d.sessions+' · Пауза '+formatSpan(d.pausedNs)+' · После смерти '+formatSpan(d.deadNs)+'</p>';
     const search=document.createElement('button');
     search.textContent='Поиск за день';
     search.className='daySearch';
@@ -501,7 +503,8 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const t=level.totals;
     const row=(name,time,dead,paused)=>'<tr><th scope="row">'+name+'</th><td>'+duration(time)+'</td><td>'+duration(dead)+'</td><td>'+duration(paused)+'</td></tr>';
     $('timeLevel').textContent=level.name;
-    $('timeRows').innerHTML=t.versions.map(v=>row((v.original?'Оригинал':'StartPos')+'<small>'+esc(v.id)+'</small>',playtimeWithDeaths(v),v.deadNs,v.pausedNs)).join('');
+    $('timeNote').textContent=t.includeDeathTime?'Время после смерти входит в плейтайм. Паузы считаются отдельно.':'Время после смерти и паузы не входят в плейтайм.';
+    $('timeRows').innerHTML=t.versions.map(v=>row((v.original?'Оригинал':'StartPos')+'<small>'+esc(v.id)+'</small>',v.playtimeNs,v.deadNs,v.pausedNs)).join('');
     $('timeTotal').innerHTML=row('Всего',t.playtimeNs,t.deadNs,t.pausedNs);
     if(!$('timeDialog').open)$('timeDialog').showModal();
   }
@@ -920,7 +923,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const keepOpen=$('milestones')&&!$('milestones').hidden&&$('milestones').dataset.level===level.key;
     const milestones=t.milestones?.length?'<div class="milestones"><button id="historyToggle" aria-expanded="'+!!keepOpen+'" aria-controls="milestones">История закрытия</button><div id="milestones" data-level="'+esc(level.key)+'" '+(keepOpen?'':'hidden')+'>'+t.milestones.map(m=>'<div class="milestone"><b>В '+quantity(m.steps.length,'ран','рана','ранов')+'</b><time>'+esc(formatDayShort(m.day))+'</time><small>'+m.steps.map(([a,b])=>run(a,b,1)).join(' · ')+'</small></div>').join('')+'</div></div>':'';
     const track='<section class="track"><h2>'+title+'</h2>'+(!won&&t.coverage&&!c.complete?'<small>Без разрывов с нуля до '+pct(covered)+'</small>':'')+lines+milestones+'</section>';
-    const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+(t.versions?.length?'<div><button id="playtime" aria-haspopup="dialog"><small>Плейтайм</small><strong>'+formatSpan(t.playtimeNs)+'</strong><small>По версиям ↗</small></button></div>':stat('Плейтайм',formatSpan(t.playtimeNs),'Включая время после смерти'))+
+    const stats=stat('Попытки',number(counted),counted>t.datedAttempts?number(t.datedAttempts)+' по дням · '+number(counted-t.datedAttempts)+' без даты':'За всё время')+(t.versions?.length?'<div><button id="playtime" aria-haspopup="dialog"><small>Плейтайм</small><strong>'+formatSpan(t.playtimeNs)+'</strong><small>По версиям ↗</small></button></div>':stat('Плейтайм',formatSpan(t.playtimeNs),t.includeDeathTime?'Включая время после смерти':'Без времени после смерти'))+
       (won?'':stat('Лучший прогресс',best?run(best.startUnits,best.endUnits,1):'—','Самый длинный ран'))+
       (t.records?.length?'<div><button id="recordButton" aria-haspopup="dialog"><small>'+recordLabel+'</small><strong>'+recordValue+'</strong><small>История рекордов ↗</small></button></div>':stat(recordLabel,recordValue))+
       stat('Игровые дни',dayCount(streak.days),'Больше '+minutes()+' мин за день')+
