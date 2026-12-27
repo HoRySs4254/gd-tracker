@@ -300,16 +300,56 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     document.body.classList.toggle('customTheme',!!theme);
     state.analysis=map; state.snapshot=data; state.receivedAt=status.receivedAt;
   }
+  const gamePercent=u=>Math.min(100,Math.floor(u/UNITS));
+  // The mod grouped older runs by nearest percent. Reassign only counts
+  // backed by exact endpoints, keeping the rest of each bucket intact.
+  const storedPercent=u=>u>=100*UNITS?100:Math.min(99,Math.round(u/UNITS));
+  function floorRunIndex(index,days){
+    if(!index)return index;
+    const counts=new Map(index.map(([a,b,n])=>[a*101+b,n]));
+    const moved=new Map();
+    for(const day of days)for(const [start,,ends] of day.rows){
+      for(const [end,n] of ends){
+        const a=storedPercent(start),b=storedPercent(end);
+        const x=gamePercent(start),y=gamePercent(end);
+        if(a===x&&b===y)continue;
+        if(b>a){
+          const key=a*101+b,remaining=counts.get(key)||0;
+          if(remaining<n)continue;
+          counts.set(key,remaining-n);
+        }
+        if(y>x)moved.set(x*101+y,(moved.get(x*101+y)||0)+n);
+      }
+    }
+    for(const [key,n] of moved)counts.set(key,(counts.get(key)||0)+n);
+    return [...counts].filter(([,n])=>n>0).map(([k,n])=>[Math.floor(k/101),k%101,n]);
+  }
+  function floorRecords(totals,days){
+    const result=[];
+    for(const entry of totals.records){
+      const d=days.get(entry.day);
+      const ends=d?.rows.find(r=>r.startUnits===0)?.endStats.map(e=>e.endUnits)||[];
+      const matches=[...ends,...(d?.newBestList||[])].filter(u=>storedPercent(u)===entry.percent);
+      const best=totals.bestFromZeroUnits;
+      let percent=entry.percent;
+      if(best>=0&&storedPercent(best)===percent)percent=gamePercent(best);
+      else if(matches.length)percent=gamePercent(Math.max(...matches));
+      if(!result.length||percent>result.at(-1).percent)result.push({...entry,percent});
+    }
+    return result;
+  }
   function unpack(raw,includeDeathTime) {
     const {key,name}=raw;
     const playtime=entry=>(entry.playtimeNs||0)+(includeDeathTime?entry.deadNs||0:0);
     const totals={...raw.totals,includeDeathTime,playtimeNs:playtime(raw.totals)};
+    totals.runIndex=floorRunIndex(totals.runIndex,raw.days);
     if(totals.versions)totals.versions=totals.versions.map(v=>({...v,playtimeNs:playtime(v)}));
     const days=new Map();
     const prior=new Map();
     for(const d of [...raw.days].sort((a,b)=>a.dayKey.localeCompare(b.dayKey))){
       const best=new Map();
-      for(const [a,b] of d.runIndex||[])best.set(a,Math.max(b,best.get(a)||0));
+      const runIndex=floorRunIndex(d.runIndex,[d]);
+      for(const [a,b] of runIndex||[])best.set(a,Math.max(b,best.get(a)||0));
       const improved=new Map();
       for(const [a,b] of best){
         if(prior.has(a)&&b>prior.get(a))improved.set(a+'%:'+b+'%',prior.get(a));
@@ -320,11 +360,12 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
         return {startUnits,attempts,endStats,bestEnd:endStats[0].endUnits,bestEndCount:endStats[0].count,
           sourceKey:key,sourceName:name,bestTs:0,bestStartedAt:null};
       });
-      const day={...d,improved,playtimeNs:playtime(d),rows,firstTs:0,lastTs:0};
+      const day={...d,runIndex,improved,playtimeNs:playtime(d),rows,firstTs:0,lastTs:0};
       finalizeBucket(day);
       days.set(day.dayKey,day);
     }
     computeRecordFromZero(days,totals.legacy);
+    if(totals.records)totals.records=floorRecords(totals,days);
     return {key,name,totals,days,favorite:raw.favorite===true,difficulty:raw.difficulty,gdId:raw.gdId,showcase:raw.showcase,bannerUrl:raw.bannerUrl};
   }
   async function refresh(force) {
@@ -387,7 +428,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   const number=n=>nf.format(n);
   const plural=new Intl.PluralRules('ru');
   const attemptsLabel=n=>number(n)+' '+({one:'попытка',few:'попытки',many:'попыток'}[plural.select(n)]||'попыток');
-  const pct=u=>u==null||u<0?'—':(u>=UNITS*100?100:Math.min(99,Math.round(u/UNITS)))+'%';
+  const pct=u=>u==null||u<0?'—':gamePercent(u)+'%';
   const copies=n=>n>1?' <em>×'+number(n)+'</em>':'';
   const run=(a,b,n)=>pct(a)+' – '+pct(b)+copies(n);
   let showShort=false;
