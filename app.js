@@ -1012,11 +1012,16 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(t.completed===true)return true;
     if(!(t.bestFromZeroUnits>=100*UNITS))return false;
     if(t.completed==null)return true;
-    // Older Death Tracker sessions can retain a normal record but lose the
-    // individual attempt. A practice run or a linked copy alone is insufficient.
-    if(t.versions?.length!==1||!t.versions[0].original)return false;
-    return t.records?.some(r=>r.percent===100&&
-      l.days.get(r.day)?.newBestList?.includes(100*UNITS))??false;
+    // Older mods only checked the original. Require a dated normal record
+    // and an exact zero-start finish for a merged level, never runIndex alone.
+    if(!t.versions?.some(v=>v.original))return false;
+    const linked=t.versions.length>1;
+    if(linked&&t.checkedCopies)return false;
+    return t.records?.some(r=>{
+      const day=l.days.get(r.day);
+      if(r.percent!==100||!day?.newBestList?.includes(100*UNITS))return false;
+      return !linked||day.rows.some(row=>row.startUnits===0&&row.bestEnd===100*UNITS);
+    })??false;
   }
   function slide(box,show,done){
     const previous=box.motion;
