@@ -28,8 +28,6 @@ const el=id=>document.getElementById(id);
 el('author').hidden=false;
 if(!player){
  el('welcome').hidden=false;el('refresh').hidden=true;
- el('findPlayer').hidden=!trackerConfig.api;
- el('findPlayer').onsubmit=e=>{e.preventDefault();location.hash='player/'+e.target.elements[0].value};
  if(trackerConfig.api&&trackerConfig.listPlayers){
    let busy=false;
    async function loadDirectory(){
