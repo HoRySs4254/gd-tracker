@@ -75,7 +75,7 @@ begin
  end if;
  if (request->>'revision')::bigint is distinct from p.revision then raise exception 'Stale revision'; end if;
  if action in ('reset','remove','continue','restore') then
-   if target is null or target !~ '^level:[0-9]+$' or request->>'confirm' is distinct from action||':'||target
+   if target is null or target !~ '^level:[0-9]+(-local|-editor)?$' or request->>'confirm' is distinct from action||':'||target
      then raise exception 'Confirmation required'; end if;
  elsif action is distinct from 'save' then raise exception 'Invalid action'; end if;
  if action='restore' then

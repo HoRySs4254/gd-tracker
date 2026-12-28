@@ -1009,6 +1009,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   const norm=name=>name.trim().toLowerCase();
   const goalCache=new Map();
   async function goalInfo(key,level){
+    if(/^level:\d+-(editor|local)$/.test(level?.key))return null;
     const id=level?.gdId||(owner&&goalIds.get(key));
     if(id)return getDemon(id);
     const cached=goalCache.get(key);
@@ -1034,9 +1035,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   function planRow(parent,entry,placement){
     const name=entry.name||entry;
     const key=norm(name);
-    const level=[...state.analysis.values()].find(l=>entry.id?l.gdId===Number(entry.id):norm(l.name)===key);
+    const level=entry.id?state.analysis.get('level:'+entry.id):[...state.analysis.values()].find(l=>norm(l.name)===key);
+    const local=/^\d+-(editor|local)$/.test(entry.id);
     const videos=state.snapshot?.homeVideos;
-    const manual=videos?.['$video:'+(entry.id||level?.gdId)]??videos?.[key];
+    const manual=videos?.['$video:'+(entry.id||level?.gdId)]??(local?null:videos?.[key]);
     const showcase=typeof manual==='string'&&/^[\w-]{11}$/.test(manual)?'https://youtu.be/'+manual:level?.showcase;
     const li=document.createElement('li');
     const label=document.createElement('span');
@@ -1054,7 +1056,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       play.target='_blank';play.rel='noopener noreferrer';
     }
     if(level)action('Статистика',linkTo(level),'<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 19v-6m7 6V5m7 14V9"/>');
-    const request=goalInfo(key,entry.id?{gdId:Number(entry.id)}:level);
+    const request=local?Promise.resolve(null):goalInfo(key,entry.id?{gdId:Number(entry.id)}:level);
     cardCover(li,{gdId:Number(entry.id)||level?.gdId,name,bannerUrl:level?.bannerUrl,showcase},request);
     request.then(info=>{
       if(!li.isConnected)return;
@@ -1075,7 +1077,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       order.indexOf(b.difficulty)-order.indexOf(a.difficulty));
     const candidates=[];
     for(const entry of [...top,...extra]){
-      const key=norm(entry.name);
+      const key=/^level:\d+-(editor|local)$/.test(entry.key)?entry.key:norm(entry.name);
       if(seen.has(key))continue;
       seen.add(key);
       candidates.push({...entry});
@@ -1084,7 +1086,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     function display(){
       parent.replaceChildren();
       const rows=candidates.slice(0,5).map(entry=>{
-        const {li}=planRow(parent,entry.key?{name:entry.name,id:entry.gdId,difficulty:entry.difficulty}:entry.name,entry.placement);
+        const {li}=planRow(parent,entry.key?{name:entry.name,id:entry.gdId??entry.key.slice(6),difficulty:entry.difficulty}:entry.name,entry.placement);
         return {li,placement:entry.placement,difficulty:entry.difficulty};
       });
       let rank=0,previous='';
@@ -1310,7 +1312,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       a.className=completed?'levelCard won':'levelCard';a.href=linkTo(level);
       const seconds=Math.floor(level.totals.playtimeNs/1e9);
       const time=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
-      a.innerHTML='<b>'+esc(level.name)+'</b><small>'+pct(level.totals.bestFromZeroUnits)+' · '+time+'</small>';
+      a.innerHTML='<b>'+esc(level.name)+'</b><small>'+(completed?'100%':pct(level.totals.bestFromZeroUnits))+' · '+time+'</small>';
       let touch=false;
       a.onpointerdown=e=>{touch=e.pointerType==='touch'};
       a.onclick=e=>{
@@ -1347,6 +1349,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     if(!selected.length)cards.innerHTML='<p class="blank">'+(completed?'Пока нет пройденных уровней со статистикой.':'Пока нет уровней в процессе.')+'</p>';
   }
   function preferGDL(level){
+    if(!level.gdId)return false;
     const videos=state.snapshot?.homeVideos;
     const flag=videos?.['$gdl:'+level.gdId]??videos?.['$gdlName:'+norm(level.name||'')];
     return flag==null?videos?.$theme?.gdlFirst===true:flag==='1';
@@ -1551,7 +1554,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
 
   async function banner(level){
     const videos=state.snapshot?.homeVideos;
-    const manual=videos?.['$video:'+level.gdId]??videos?.[norm(level.name)];
+    const manual=videos?.['$video:'+(level.gdId??level.key.slice(6))]??(level.gdId?videos?.[norm(level.name)]:null);
     if(typeof manual==='string'&&/^[\w-]{11}$/.test(manual))level={...level,showcase:'https://youtu.be/'+manual};
     const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase,level.bannerUrl,level.difficulty,preferGDL(level)]);
     if(token===bannerKey&&Date.now()-lastBanner<1800000)return;
