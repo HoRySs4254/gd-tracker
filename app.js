@@ -281,9 +281,33 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
 
 
+  // Death Tracker's official IDs are separate from online and editor IDs.
+  const classicVideos=[null,'KwoveYM29vs','TBocac5yrv8','jKlSuCTxa3I','oTHl1gmtglc',
+    '_TOcf7orAOk','nTlOljFl3Bw','-LDnnx9zT4k','AoLMZGV1SgM','WRd4-TWnEtk',
+    'HrGBUnn9Y0g','cOU2MOXxPSE','_G7YMNJMkDM','SG5rNf1TUsA','VInQkeec188',
+    'fGjDZgluC60','tfK_nYOB6D8','f6I4s9krGMc','4TkrQ5SCnvU','hD5xRG7FPog',
+    'I3LFTGTIWoI','ttxZNV9pSzs','yznyQwCLnaM'];
+  function officialVideo(key){
+    const match=/^level:(\d+)-local$/.exec(key);
+    return match?videoURL(classicVideos[Number(match[1])]):null;
+  }
   function applySnapshot(data,status){
     const includeDeathTime=data.homeVideos?.$includeDeathTime===true;
     const map=new Map(data.levels.map(l=>[l.key,unpack(l,includeDeathTime)]));
+    const videos=data.homeVideos;
+    for(const level of map.values()){
+      const byId='$video:'+(level.gdId??level.key.slice(6));
+      const field=videoURL(videos?.[byId])?byId:level.gdId?norm(level.name):null;
+      const id=field&&videos?.[field];
+      if(videoURL(id)){
+        level.showcase=videoURL(id);
+        level.automatic=videos?.$autoVideos?.[field]===id;
+      }else level.automatic=!!level.showcase&&videos?.$autoVideos?.[level.key]===level.showcase;
+      if(!level.showcase&&videos?.$autoShowcases!==false){
+        level.showcase=officialVideo(level.key);
+        level.automatic=!!level.showcase;
+      }
+    }
     showIcons(data.homeVideos?.$icons);
     const theme=data.homeVideos?.$theme;
     for(const [key,property] of [['bg','--profile-bg'],['panel','--profile-panel'],['accent','--profile-accent']]){
@@ -1039,7 +1063,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const local=/^\d+-(editor|local)$/.test(entry.id);
     const videos=state.snapshot?.homeVideos;
     const manual=videos?.['$video:'+(entry.id||level?.gdId)]??(local?null:videos?.[key]);
-    const showcase=typeof manual==='string'&&/^[\w-]{11}$/.test(manual)?'https://youtu.be/'+manual:level?.showcase;
+    const source='$video:'+(entry.id||level?.gdId);
+    const official=local&&videos?.$autoShowcases!==false?officialVideo('level:'+entry.id):null;
+    const showcase=videoURL(manual)||level?.showcase||official;
+    const automatic=videoURL(manual)?(videos?.$autoVideos?.[source]===manual||videos?.$autoVideos?.[key]===manual):level?.automatic??!!official;
     const li=document.createElement('li');
     const label=document.createElement('span');
     label.textContent=name;label.className='planName';
@@ -1057,7 +1084,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     if(level)action('Статистика',linkTo(level),'<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 19v-6m7 6V5m7 14V9"/>');
     const request=local?Promise.resolve(null):goalInfo(key,entry.id?{gdId:Number(entry.id)}:level);
-    cardCover(li,{gdId:Number(entry.id)||level?.gdId,name,bannerUrl:level?.bannerUrl,showcase},request);
+    cardCover(li,{gdId:Number(entry.id)||level?.gdId||(owner&&!local&&goalIds.get(key)),name,bannerUrl:level?.bannerUrl,showcase,automatic},request);
     request.then(info=>{
       if(!li.isConnected)return;
       if(placement||info)placeLink(li,placement||info.placement);
@@ -1254,7 +1281,11 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const author=typeof dream.creator==='string'&&dream.creator.trim()?dream.creator+' · ':'';
     banner.innerHTML='<h2>Хардест мечты</h2><strong>'+esc(dream.name)+'</strong><span>'+esc(author)+'ID '+gdId+'</span>';
     slide.append(banner);
-    const showcase=dream.showcase||tracked?.showcase;
+    const videos=state.snapshot?.homeVideos;
+    const inherited=videos?.['$video:'+gdId];
+    const showcase=dream.showcase||videoURL(inherited)||tracked?.showcase;
+    const automatic=dream.showcase?videos?.$autoVideos?.['dream:'+gdId]===dream.showcase:
+      videoURL(inherited)?videos?.$autoVideos?.['$video:'+gdId]===inherited:tracked?.automatic;
     if(coverSources({showcase}).length&&/^https:\/\//i.test(showcase)){
       const video=document.createElement('a');
       video.className='dreamVideo';video.href=showcase;video.target='_blank';video.rel='noopener noreferrer';
@@ -1273,7 +1304,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
       rank.title='Открыть '+dream.name+' в Global Demonlist';
       slide.append(rank);
     });
-    cardCover(banner,{gdId,bannerUrl:dream.bannerUrl||tracked?.bannerUrl,showcase},request).then(async()=>{
+    cardCover(banner,{gdId,bannerUrl:dream.bannerUrl||tracked?.bannerUrl,showcase,automatic},request).then(async()=>{
       if(!banner.isConnected||slide.inert)return;
       const image=banner.querySelector('img');
       if(!image){dreamReady=false;updateDreamLight();return}
@@ -1348,36 +1379,43 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     if(!selected.length)cards.innerHTML='<p class="blank">'+(completed?'Пока нет пройденных уровней со статистикой.':'Пока нет уровней в процессе.')+'</p>';
   }
+  function videoURL(id){
+    return typeof id==='string'&&/^[\w-]{11}$/.test(id)?'https://youtu.be/'+id:null;
+  }
   function preferGDL(level){
+    if(level.automatic)return !level.key?.endsWith('-local');
     if(!level.gdId)return false;
     const videos=state.snapshot?.homeVideos;
     const flag=videos?.['$gdl:'+level.gdId]??videos?.['$gdlName:'+norm(level.name||'')];
     return flag==null?videos?.$theme?.gdlFirst===true:flag==='1';
   }
-  async function verificationCover(info,videoOnly=false){
+  async function verificationCover(info){
     for(const src of coverSources({showcase:info.verification?.video_url})){
       const img=await loadCover(src);
       if(img)return img;
     }
-    return videoOnly?null:loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp');
+    return loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp');
   }
-  async function cardCover(a,level,request){
-    request??=getDemon(level.gdId);
+  async function resolveCover(level,request,current){
     const first=preferGDL(level);
     if(first){
       const info=await request;
-      const img=info&&await verificationCover(info,true);
-      if(!a.isConnected)return;
-      if(img){a.prepend(img);return}
+      if(!current())return;
+      const img=info&&await verificationCover(info);
+      if(img)return img;
     }
-    for(const url of coverSources(level)){
+    const sources=level.automatic?[...new Set([...coverSources({showcase:level.showcase}),...coverSources(level)])]:coverSources(level);
+    for(const url of sources){
+      if(!current())return;
       const img=await loadCover(url);
-      if(!a.isConnected)return;
-      if(img){a.prepend(img);return}
+      if(img)return img;
     }
-    const info=await (request||getDemon(level.gdId));
-    if(!info||!a.isConnected)return;
-    const img=first?await loadCover('https://thumbnails.demonlist.org/classic/'+info.id+'.webp'):await verificationCover(info);
+    if(first)return null;
+    const info=await request;
+    return info&&current()?verificationCover(info):null;
+  }
+  async function cardCover(a,level,request){
+    const img=await resolveCover(level,request??getDemon(level.gdId),()=>a.isConnected);
     if(img&&a.isConnected)a.prepend(img);
   }
   $('playing').onclick=()=>{completed=false;renderCards([...state.analysis.values()])};
@@ -1526,26 +1564,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     fade.onfinish=()=>old.forEach(el=>el.remove());
   }
   async function drawCover(level,token,demon){
-    const first=preferGDL(level);
-    if(first){
-      const info=await demon;
-      const image=info&&await verificationCover(info,true);
-      if(token!==bannerKey)return;
-      if(image){showCover(image);$('hero').classList.add('loaded');return}
-    }
-    const sources=coverSources(level);
-    for(const src of sources){
-      const image=await loadCover(src);
-      if(token!==bannerKey)return;
-      if(image){
-        showCover(image);
-        $('hero').classList.add('loaded');
-        return;
-      }
-    }
-    const data=await demon;
-    if(token!==bannerKey)return;
-    const fallback=data&&(first?await loadCover('https://thumbnails.demonlist.org/classic/'+data.id+'.webp'):await verificationCover(data));
+    const fallback=await resolveCover(level,demon,()=>token===bannerKey);
     if(token!==bannerKey)return;
     if(!fallback){$('cover').replaceChildren();document.body.style.removeProperty('--level-accent');return}
     showCover(fallback);
@@ -1553,10 +1572,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
   }
 
   async function banner(level){
-    const videos=state.snapshot?.homeVideos;
-    const manual=videos?.['$video:'+(level.gdId??level.key.slice(6))]??(level.gdId?videos?.[norm(level.name)]:null);
-    if(typeof manual==='string'&&/^[\w-]{11}$/.test(manual))level={...level,showcase:'https://youtu.be/'+manual};
-    const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase,level.bannerUrl,level.difficulty,preferGDL(level)]);
+    const token=JSON.stringify([level.key,level.name,level.gdId,level.showcase,level.bannerUrl,level.difficulty,level.automatic,preferGDL(level)]);
     if(token===bannerKey&&Date.now()-lastBanner<1800000)return;
     const same=token===bannerKey;
     bannerKey=token;lastBanner=Date.now();
