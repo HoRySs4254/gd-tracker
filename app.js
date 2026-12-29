@@ -1089,7 +1089,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     if(level)action('Статистика',linkTo(level),'<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 19v-6m7 6V5m7 14V9"/>');
     const request=local?Promise.resolve(null):goalInfo(key,entry.id?{gdId:Number(entry.id)}:level);
-    cardCover(li,{gdId:Number(entry.id)||level?.gdId||(owner&&!local&&goalIds.get(key)),name,bannerUrl:level?.bannerUrl,showcase,automatic},request);
+    cardCover(li,{gdId:Number(entry.id)||level?.gdId||(owner&&!local&&goalIds.get(key)),name,bannerUrl:entry.bannerUrl||level?.bannerUrl,showcase,automatic},request);
     request.then(info=>{
       if(!li.isConnected)return;
       if(placement||info)placeLink(li,placement||info.placement);
