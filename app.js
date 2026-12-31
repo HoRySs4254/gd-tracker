@@ -388,7 +388,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     }
     computeRecordFromZero(days,totals.legacy);
     if(totals.records)totals.records=floorRecords(totals,days);
-    return {key,name,totals,days,favorite:raw.favorite===true,difficulty:raw.difficulty,gdId:raw.gdId,showcase:raw.showcase,bannerUrl:raw.bannerUrl};
+    return {key,name,totals,days,favorite:raw.favorite===true,difficulty:classicDifficulty(key,raw.difficulty),gdId:raw.gdId,showcase:raw.showcase,bannerUrl:raw.bannerUrl};
   }
   async function refresh(force) {
     if (refreshing) return;
@@ -1093,8 +1093,10 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     request.then(info=>{
       if(!li.isConnected)return;
       if(placement||info)placeLink(li,placement||info.placement);
-      else if(entry.difficulty||level?.difficulty){
-        const tag=document.createElement('span');tag.className='place';tag.textContent=entry.difficulty||level.difficulty;li.append(tag);
+      else{
+        const difficulty=classicDifficulty(entry.id,entry.difficulty||level?.difficulty);
+        if(!difficulty)return;
+        const tag=document.createElement('span');tag.className='place';tag.textContent=difficulty;li.append(tag);
       }
     });
     return {li,request};
@@ -1104,7 +1106,7 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     const generation=++topGeneration;
     const parent=$('hardest');parent.replaceChildren();
     const seen=new Set();
-    const order=['Auto','Easy','Normal','Hard','Harder','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon'];
+    const order=['Auto','Easy','Normal','Hard','Harder','Insane','Demon','Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon'];
     const extra=[...state.analysis.values()].filter(isComplete).sort((a,b)=>
       order.indexOf(b.difficulty)-order.indexOf(a.difficulty));
     const candidates=[];
@@ -1179,7 +1181,17 @@ const state={analysis:new Map(),dayRange:'all',sortBy:'progress',autoRefresh:tru
     $('profile').hidden=!url;
     if(!url)lastTop=Date.now();
     if(profile.url){$('profile').href=profile.url;$('profile').hidden=false}
-    const goals=Array.isArray(state.snapshot?.goals)?state.snapshot.goals:profile.goals;
+    const savedGoals=Array.isArray(state.snapshot?.goals)?state.snapshot.goals:profile.goals;
+    const goals=savedGoals.filter(goal=>{
+      if(goal.id){
+        const level=state.analysis.get('level:'+goal.id);
+        return !level||!isComplete(level);
+      }
+      // Older goals only have names. Keep ambiguous matches visible.
+      const name=norm(goal.name||goal);
+      const matches=list.filter(level=>norm(level.name)===name);
+      return matches.length!==1||!isComplete(matches[0]);
+    });
     $('goals').replaceChildren();
     for(const name of goals.slice(0,5))planRow($('goals'),name);
     if(!goals.length)$('goals').innerHTML='<li class="blank">Список пока пуст</li>';
